@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#07123A">
+<meta name="mobile-web-app-capable" content="yes">
+<style>:root{color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Лента мудрости</title>
+<meta name="claude:search" content="Коллекция из сорока восьми изречений мудрецов разных эпох и народов на русском с готовой озвучкой: от Конфуция и Лао-цзы до Сковороды. Ночное небо с созвездиями, вход со звуком, фоны космоса, камина, дождя, леса с птицами и океана; фон страницы меняется вместе со звуком, звук чаши перед изречением, лента времени, фильтры по традициям и темам, избранное, вопросы для размышления и игра «Откуда это изречение?». Похоже на календарь мудрых мыслей.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300;0,7..72,400;0,7..72,600;1,7..72,400&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a night sky behind everything; the chosen saying sits large in a calm panel, a time ribbon of dots below it, then a grid of the rest. */
+:root {
+  --bg: #07123A;
+  --surface: rgba(9, 22, 68, 0.88);
+  --surface-hi: rgba(18, 36, 94, 0.94);
+  --fg: #EFE9D9;
+  --muted: #B3BFDD;
+  --line: rgba(226, 194, 125, 0.24);
+  --accent: #E2C27D;
+  --accent-fg: #1B1608;
+  --good: #72D6A3;
+  --bad: #F4968C;
+  --ring: rgba(190, 206, 255, 0.16);
+  --ring-strong: rgba(226, 194, 125, 0.38);
+  --glow-a: rgba(226, 194, 125, 0.16);
+  --glow-b: rgba(80, 110, 230, 0.30);
+  --tr-l: 68%;
+  --sky1: #0C1D5A; --sky2: #07123A; --sky3: #040B28;
+  --display: "Literata", Georgia, "Times New Roman", serif;
+  --text: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { font-size: 112.5%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--text); font-size: 1rem; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2.2rem 4rem;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+select { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* sky */
+.sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(60rem 38rem at 90% -8%, var(--glow-a), transparent 62%),
+    radial-gradient(56rem 44rem at 2% 108%, var(--glow-b), transparent 62%),
+    linear-gradient(180deg, var(--sky1) 0%, var(--sky2) 55%, var(--sky3) 100%); }
+.sky .photo, .sky .scrim { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s; }
+.sky .photo { background-size: cover; background-position: center; }
+.sky .scrim { background: linear-gradient(180deg, rgba(3, 6, 18, 0.45), rgba(3, 6, 18, 0.74)); }
+.sky .photo.on, .sky .scrim.on { opacity: 1; }
+.sky canvas.swap { animation: swapin 1.3s ease; }
+@keyframes swapin { from { opacity: 0; } to { opacity: 1; } }
+html[data-scene="fire"] { --bg: #130703; --sky1: #2B1007; --sky2: #140703; --sky3: #070302; --surface: rgba(32, 14, 8, 0.88); --surface-hi: rgba(54, 25, 14, 0.94); --muted: #DCC6B3; --glow-a: rgba(255, 140, 50, 0.18); --glow-b: rgba(170, 55, 20, 0.26); }
+html[data-scene="rain"] { --bg: #0A141D; --sky1: #15242F; --sky2: #0A141D; --sky3: #05090F; --surface: rgba(10, 21, 31, 0.88); --surface-hi: rgba(20, 37, 53, 0.94); --muted: #B8C7D5; --glow-a: rgba(150, 190, 230, 0.12); --glow-b: rgba(60, 100, 140, 0.26); }
+html[data-scene="forest"] { --bg: #06180F; --sky1: #0D3022; --sky2: #07190F; --sky3: #030C08; --surface: rgba(8, 30, 20, 0.88); --surface-hi: rgba(14, 50, 34, 0.94); --muted: #B7D2C1; --glow-a: rgba(200, 230, 120, 0.13); --glow-b: rgba(40, 140, 80, 0.26); }
+html[data-scene="ocean"] { --bg: #041A31; --sky1: #08294A; --sky2: #041A31; --sky3: #020B18; --surface: rgba(5, 25, 49, 0.88); --surface-hi: rgba(10, 42, 78, 0.94); --muted: #B4C9DE; --glow-a: rgba(160, 210, 240, 0.12); --glow-b: rgba(30, 110, 190, 0.27); }
+.sky canvas { position: absolute; left: 0; top: 0; }
+.rings { position: absolute; right: -28rem; top: -24rem; width: 56rem; height: 56rem; }
+.rings circle, .rings line { fill: none; stroke: var(--ring); stroke-width: 1; }
+.rings text { fill: var(--ring-strong); font-size: 30px; font-family: "Segoe UI Symbol", "Noto Sans Symbols", "Noto Sans Symbols 2", sans-serif; }
+.wrap { position: relative; z-index: 1; max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 2.6rem; }
+
+header { display: flex; flex-direction: column; gap: .6rem; }
+h1 { font-family: var(--display); font-weight: 300; font-size: clamp(2.9rem, 10vw, 5.4rem); line-height: 1; letter-spacing: -.02em; margin: 0; text-wrap: balance; text-shadow: 0 2px 24px rgba(0,0,0,.5); }
+.stats { font-family: var(--mono); font-size: .9rem; color: var(--muted); letter-spacing: .02em; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 1.8rem; border-bottom: 1px solid var(--line); }
+.tab { background: none; border: 0; padding: .7rem 0; min-height: 44px; font-size: 1.15rem; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+
+h2.sec { font-family: var(--mono); font-size: .95rem; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 .5rem; font-weight: 500; }
+
+/* featured */
+.featured { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.6rem; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.kicker { font-family: var(--mono); font-size: .88rem; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 .9rem; }
+.quote { font-family: var(--display); font-weight: 400; font-size: clamp(1.95rem, 5.4vw, 3.2rem); line-height: 1.24; margin: 0; text-wrap: balance; }
+.byline { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: 1.3rem; font-size: 1.1rem; }
+.byline .who { font-weight: 600; font-size: 1.2rem; }
+.pill { display: inline-flex; align-items: center; gap: .45rem; color: var(--muted); }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: hsl(var(--h) 55% var(--tr-l)); flex: none; }
+.era { font-family: var(--mono); font-size: .92rem; color: var(--muted); }
+.src { margin: .4rem 0 0; font-size: .98rem; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.4rem; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface-hi); border-radius: 8px; padding: .55rem 1.05rem; min-height: 46px; font-size: 1.02rem; font-weight: 500; display: inline-flex; align-items: center; gap: .5rem; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn[aria-pressed="true"]:not(.primary) { border-color: var(--accent); color: var(--accent); }
+.btn svg { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; }
+.rate { display: inline-flex; align-items: center; gap: .5rem; font-size: .95rem; color: var(--muted); }
+.rate select { background: var(--surface-hi); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem; min-height: 46px; }
+.vset { margin-top: 1rem; border: 1px solid var(--line); border-radius: 10px; padding: 0 1rem; background: rgba(4, 10, 36, .45); }
+.vset summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 500; font-size: 1.02rem; }
+.vset .vrows { display: grid; gap: .9rem; padding: .3rem 0 1rem; }
+.vset label { display: grid; gap: .35rem; font-size: .95rem; color: var(--muted); }
+.vset select { background: var(--surface-hi); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .7rem; min-height: 46px; max-width: 100%; }
+.hint { font-size: .95rem; color: var(--muted); margin: .6rem 0 0; }
+.side { display: flex; flex-direction: column; gap: .9rem; }
+.ask { font-family: var(--display); font-size: 1.3rem; line-height: 1.42; margin: 0; }
+textarea { width: 100%; min-height: 120px; resize: vertical; background: rgba(4, 10, 36, .78); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: .75rem .85rem; font: inherit; font-size: 1.02rem; }
+label.hint { margin: 0; }
+
+/* ribbon */
+.railhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; }
+.rail { position: relative; display: flex; align-items: flex-start; overflow-x: auto; padding: .4rem 0 .8rem; scrollbar-width: thin; }
+.era-mark { flex: none; font-family: var(--mono); font-size: .82rem; color: var(--muted); white-space: nowrap; padding: 0 .7rem 0 1.3rem; height: 44px; display: flex; align-items: center; border-left: 1px solid var(--line); }
+.era-mark:first-child { border-left: 0; padding-left: 0; }
+.node { flex: none; position: relative; width: 24px; height: 44px; background: none; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; }
+.node::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--line); }
+.node .pt { position: relative; z-index: 1; width: 11px; height: 11px; border-radius: 50%; background: hsl(var(--h) 55% var(--tr-l)); box-shadow: 0 0 0 4px var(--bg); }
+.node[aria-current="true"] .pt { width: 19px; height: 19px; box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--accent); }
+.node.dim { opacity: .25; }
+.railcap { font-size: 1.05rem; margin: 0; min-height: 1.6em; }
+.railcap b { font-weight: 600; }
+.railcap span { color: var(--muted); }
+
+/* filters */
+.filters { display: flex; flex-direction: column; gap: 1.3rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .55rem; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: .4rem 1.05rem; min-height: 44px; font-size: 1.02rem; display: inline-flex; align-items: center; gap: .5rem; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+/* cards */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.card { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.15rem; display: flex; flex-direction: column; gap: .95rem; justify-content: space-between; min-width: 0; }
+.card:hover { border-color: var(--accent); }
+.card[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.card .q { font-family: var(--display); font-size: 1.28rem; line-height: 1.4; margin: 0; }
+.card .meta { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1rem; color: var(--muted); }
+.card .meta b { color: var(--fg); font-weight: 600; }
+.star { color: var(--accent); font-size: 1.1rem; }
+.empty { color: var(--muted); padding: 1.5rem 0; font-size: 1.1rem; }
+.note-foot { font-size: .95rem; color: var(--muted); max-width: 62ch; margin: 0; }
+
+/* quiz */
+.quiz { max-width: 760px; display: flex; flex-direction: column; gap: 1.4rem; }
+.score { font-family: var(--mono); font-size: .95rem; color: var(--muted); }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: .7rem; }
+.opt { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1.1rem; min-height: 56px; font-size: 1.1rem; text-align: left; display: flex; align-items: center; gap: .65rem; }
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt:disabled { cursor: default; }
+.opt.correct { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
+.opt.wrong { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.verdict { margin: 0; font-weight: 600; font-size: 1.15rem; }
+.verdict.ok { color: var(--good); }
+.verdict.no { color: var(--bad); }
+.reveal { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.2rem 1.3rem; display: flex; flex-direction: column; gap: .6rem; }
+
+.toast { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); background: var(--accent); color: var(--accent-fg); padding: .6rem 1.1rem; border-radius: 8px; font-size: 1rem; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.on { opacity: 1; }
+.vset input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+.gate { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 1.2rem; background: rgba(5, 12, 40, 0.9); }
+.gate[hidden] { display: none; }
+.gate .panel { max-width: 540px; text-align: center; display: flex; flex-direction: column; gap: 1rem; align-items: center; }
+@media (max-width: 800px) { .featured { grid-template-columns: minmax(0, 1fr); } .panel { padding: 1.25rem; } }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true">
+  <div class="photo" id="photo"></div><div class="scrim" id="scrim"></div>
+  <canvas id="stars"></canvas>
+</div>
+
+<div class="wrap">
+  <header>
+    <h1>Лента мудрости</h1>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Разделы">
+    <button class="tab" role="tab" id="tab-read" aria-selected="true" aria-controls="panel-read">Читать</button>
+    <button class="tab" role="tab" id="tab-quiz" aria-selected="false" aria-controls="panel-quiz">Откуда это изречение?</button>
+  </div>
+
+  <section id="panel-read" role="tabpanel" aria-labelledby="tab-read" style="display:flex;flex-direction:column;gap:2.6rem">
+    <div class="featured">
+      <div class="panel">
+        <p class="kicker" id="kicker">Изречение дня</p>
+        <blockquote class="quote" id="fq" style="margin:0"></blockquote>
+        <div class="byline">
+          <span class="who" id="fwho"></span>
+          <span class="pill"><span class="dot" id="fdot"></span><span id="ftr"></span></span>
+          <span class="era" id="fera"></span>
+        </div>
+        <p class="src" id="fsrc"></p>
+        <div class="actions">
+          <button class="btn primary" id="speak" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg><span id="speakLbl">Слушать</span></button>
+        </div>
+        <div class="actions" style="margin-top:.7rem">
+          <button class="btn" id="rand">Случайное</button>
+          <button class="btn" id="fav" aria-pressed="false">В избранное</button>
+          <button class="btn" id="copy">Скопировать</button>
+        </div>
+        <details class="vset">
+          <summary>Звук и фон</summary>
+          <div class="vrows">
+            <label for="ambSel">Фон<select id="ambSel"><option value="cosmos">Космос</option><option value="fire">Камин</option><option value="rain">Дождь</option><option value="forest">Лес и птицы</option><option value="ocean">Океан</option><option value="off">Тишина</option></select></label>
+            <label for="ambVol">Громкость фона<input id="ambVol" type="range" min="0" max="100" value="50"></label>
+            <p class="hint" style="margin:0">Порядок такой: фон, звук чаши, изречение, звук завершения. Лучше слушать в наушниках. На iPhone звук может не играть при включённом беззвучном режиме.</p>
+          </div>
+        </details>
+        <p class="hint" id="voiceNote" aria-live="polite"></p>
+        <details class="vset" id="pushbox" open>
+          <summary>Получать цитаты уведомлением (проба)</summary>
+          <div class="vrows">
+            <p class="hint" id="pushStatus" style="margin:0" aria-live="polite">Проверяю…</p>
+            <p class="hint" id="pushHint" style="margin:0" hidden>Чтобы получать уведомления на iPhone: в Safari нажмите «Поделиться», затем «На экран „Домой“». Если есть переключатель «Открыть как веб-приложение», включите его. Затем откройте сайт с иконки на экране «Домой» и вернитесь сюда.</p>
+            <div class="actions" style="margin:0">
+              <button class="btn primary" id="pushOn" disabled>Включить уведомления</button>
+              <button class="btn" id="pushOff" hidden>Выключить</button>
+            </div>
+            <div id="pushCodeRow" hidden>
+              <label class="hint" for="pushCode">Код подписки. Нужен только для пробной отправки.</label>
+              <textarea id="pushCode" readonly rows="4" style="width:100%"></textarea>
+              <div class="actions" style="margin:.4rem 0 0"><button class="btn" id="pushCopy">Скопировать код</button></div>
+            </div>
+          </div>
+        </details>
+      </div>
+      <aside class="panel side">
+        <h2 class="sec">Вопрос для размышления</h2>
+        <p class="ask" id="fask"></p>
+        <label for="note" class="hint">Ваша мысль. Хранится только в этом браузере.</label>
+        <textarea id="note" placeholder="Запишите, что приходит в голову"></textarea>
+      </aside>
+    </div>
+
+    <div>
+      <div class="railhead">
+        <h2 class="sec" style="margin:0">Лента времени</h2>
+        <div class="actions" style="margin:0">
+          <button class="btn" id="prev">‹ Раньше</button>
+          <button class="btn" id="next">Позже ›</button>
+        </div>
+      </div>
+      <div class="rail" id="rail"></div>
+      <p class="railcap" id="railcap"></p>
+    </div>
+
+    <div class="filters">
+      <div>
+        <h2 class="sec">Традиция</h2>
+        <div class="chips" id="trChips"></div>
+      </div>
+      <div>
+        <h2 class="sec">Тема</h2>
+        <div class="chips" id="thChips"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="empty" hidden>Под эти фильтры ничего не подошло. Снимите один из них.</p>
+    </div>
+
+    <p class="note-foot">Источник указан под каждым изречением. Озвучка читает изречение и имя автора.</p>
+  </section>
+
+  <section id="panel-quiz" class="quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+    <div class="score" id="score"></div>
+    <div class="panel">
+      <p class="kicker">Из какой традиции это изречение?</p>
+      <blockquote class="quote" id="qq" style="margin:0"></blockquote>
+    </div>
+    <div class="opts" id="opts"></div>
+    <div id="result" aria-live="polite"></div>
+  </section>
+</div>
+<div class="gate" id="gate">
+  <div class="panel">
+    <p class="kicker" style="margin:0">Лента мудрости</p>
+    <p class="quote" style="font-size:clamp(1.5rem,5vw,2.1rem)">Сначала зазвучит фон, затем чаша и изречение дня.</p>
+    <p class="hint" style="margin:0">Лучше в наушниках. Браузер включает звук только после нажатия.</p>
+    <div class="actions" style="justify-content:center;margin:0">
+      <button class="btn primary" id="enterSound">Войти со звуком</button>
+      <button class="btn" id="enterQuiet">Без звука</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  /* ---------- night sky: stars, constellations, zodiac wheel ---------- */
+  (function () {
+    var wheel = document.getElementById("wheel");
+    if (wheel) {
+      var NS = "http://www.w3.org/2000/svg";
+      var mk = function (t, at) { var el = document.createElementNS(NS, t); for (var k in at) el.setAttribute(k, at[k]); return el; };
+      [120, 215, 300, 350, 392].forEach(function (r) { wheel.appendChild(mk("circle", { cx: 400, cy: 400, r: r })); });
+      var glyphs = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"];
+      for (var i = 0; i < 12; i++) {
+        var a0 = i * 30 * Math.PI / 180, a1 = (i * 30 + 15) * Math.PI / 180;
+        wheel.appendChild(mk("line", { x1: 400 + 300 * Math.cos(a0), y1: 400 + 300 * Math.sin(a0), x2: 400 + 392 * Math.cos(a0), y2: 400 + 392 * Math.sin(a0) }));
+        var t = mk("text", { x: 400 + 325 * Math.cos(a1), y: 400 + 325 * Math.sin(a1), "text-anchor": "middle", "dominant-baseline": "central" });
+        t.textContent = glyphs[i] + "\uFE0E";
+        wheel.appendChild(t);
+      }
+    }
+    var c = document.getElementById("stars");
+    if (!c || !c.getContext) return;
+    var ctx = c.getContext("2d"), stars = [], W = 0, H = 0, cons = [];
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var reduce = false;
+    try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (er) {}
+    var CONS = [
+      { n: "Орион", cx: 0.11, cy: 0.74, fw: 0.10, minw: 96, asp: 0.8,
+        p: [[0.50, 0], [0.28, 0.16], [0.74, 0.14], [0.40, 0.52], [0.50, 0.50], [0.60, 0.48], [0.30, 0.96], [0.78, 0.94]],
+        l: [[0, 1], [0, 2], [1, 3], [2, 5], [3, 4], [4, 5], [3, 6], [5, 7]] },
+      { n: "Большая Медведица", cx: 0.74, cy: 0.88, fw: 0.20, minw: 170, asp: 2.0,
+        p: [[0, 0.50], [0.20, 0.42], [0.38, 0.32], [0.52, 0.30], [0.55, 0.62], [0.88, 0.65], [0.92, 0.28]],
+        l: [[0, 1], [1, 2], [2, 3], [3, 6], [6, 5], [5, 4], [4, 3]] },
+      { n: "Кассиопея", cx: 0.80, cy: 0.42, fw: 0.14, minw: 120, asp: 2.4,
+        p: [[0, 0.50], [0.22, 0.10], [0.50, 0.46], [0.76, 0.04], [1, 0.40]],
+        l: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+      { n: "Скорпион", cx: 0.93, cy: 0.64, fw: 0.09, minw: 84, asp: 0.95,
+        p: [[0.60, 0], [0.48, 0.12], [0.62, 0.20], [0.40, 0.34], [0.34, 0.52], [0.40, 0.68], [0.58, 0.80], [0.80, 0.84], [0.96, 0.70], [0.88, 0.55]],
+        l: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9]] },
+      { n: "Лев", cx: 0.34, cy: 0.91, fw: 0.16, minw: 130, asp: 1.5,
+        p: [[0.12, 0.82], [0.10, 0.60], [0.18, 0.40], [0.30, 0.24], [0.42, 0.14], [0.72, 0.30], [0.72, 0.54], [0.96, 0.42]],
+        l: [[0, 1], [1, 2], [2, 3], [3, 4], [0, 6], [6, 5], [5, 7], [7, 6], [2, 5]] }
+    ];
+    var bgc = document.createElement("canvas");
+    function gs() { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; }
+    function paintBG() {
+      bgc.width = W; bgc.height = H;
+      var x = bgc.getContext("2d"), L = Math.hypot(W, H), i, r, a, gr;
+      x.save(); x.translate(W * 0.5, H * 0.48); x.rotate(-0.5);
+      var bw = Math.max(H, W * 0.55) * 0.34;
+      gr = x.createLinearGradient(0, -bw, 0, bw);
+      gr.addColorStop(0, "rgba(110,130,255,0)"); gr.addColorStop(0.5, "rgba(165,170,255,0.15)"); gr.addColorStop(1, "rgba(110,130,255,0)");
+      x.fillStyle = gr; x.fillRect(-L / 2, -bw, L, bw * 2);
+      var tints = ["255,205,160", "150,175,255", "205,150,255", "130,210,255"];
+      for (i = 0; i < 44; i++) {
+        var cx = (Math.random() - 0.5) * L, cy = gs() * bw * 0.55;
+        r = bw * (0.25 + Math.random() * 0.55); a = 0.04 + Math.random() * 0.07;
+        gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        gr.addColorStop(0, "rgba(" + tints[i % 4] + "," + a + ")"); gr.addColorStop(1, "rgba(" + tints[i % 4] + ",0)");
+        x.fillStyle = gr; x.beginPath(); x.arc(cx, cy, r, 0, 6.283); x.fill();
+      }
+      for (i = 0; i < 16; i++) {
+        var dx = (Math.random() - 0.5) * L, dy = gs() * bw * 0.3;
+        r = bw * (0.12 + Math.random() * 0.22);
+        gr = x.createRadialGradient(dx, dy, 0, dx, dy, r);
+        gr.addColorStop(0, "rgba(3,8,30,0.30)"); gr.addColorStop(1, "rgba(3,8,30,0)");
+        x.fillStyle = gr; x.beginPath(); x.ellipse(dx, dy, r * 1.8, r * 0.6, 0, 0, 6.283); x.fill();
+      }
+      var dense = Math.min(3200, Math.round(W * H / 170));
+      for (i = 0; i < dense; i++) {
+        a = 0.15 + Math.random() * 0.55;
+        x.fillStyle = "rgba(" + (Math.random() < 0.2 ? "255,225,200" : "225,232,255") + "," + a + ")";
+        x.fillRect((Math.random() - 0.5) * L, gs() * bw * 0.9, Math.random() < 0.15 ? 1.4 : 0.8, Math.random() < 0.15 ? 1.4 : 0.8);
+      }
+      x.restore();
+      for (i = 0; i < 9; i++) {
+        var bx = Math.random() * W, by = Math.random() * H, br = 1.2 + Math.random() * 1.2, sp = 9 + Math.random() * 12;
+        gr = x.createRadialGradient(bx, by, 0, bx, by, sp * 0.8);
+        gr.addColorStop(0, "rgba(255,246,220,0.55)"); gr.addColorStop(1, "rgba(255,246,220,0)");
+        x.fillStyle = gr; x.beginPath(); x.arc(bx, by, sp * 0.8, 0, 6.283); x.fill();
+        x.strokeStyle = "rgba(255,246,220,0.45)"; x.lineWidth = 0.8;
+        x.beginPath(); x.moveTo(bx - sp, by); x.lineTo(bx + sp, by); x.moveTo(bx, by - sp); x.lineTo(bx, by + sp); x.stroke();
+        x.fillStyle = "#FFF8E4"; x.beginPath(); x.arc(bx, by, br, 0, 6.283); x.fill();
+      }
+    }
+    var shoot = null, nextShoot = 6000;
+    var scene = "cosmos", photoOk = {}, parts = [], ripples = [], nextRip = 0, lastT = 0, phOn = false;
+    function ember(init) { return { x: Math.random() * W, y: init ? H * (0.35 + Math.random() * 0.75) : H + 10, vx: (Math.random() - 0.5) * 0.02, vy: -(0.03 + Math.random() * 0.07), r: 0.6 + Math.random() * 1.7, p: Math.random() * 6.28, a: 0.4 + Math.random() * 0.6 }; }
+    function mkParts() {
+      parts = []; ripples = []; var i, n;
+      if (scene === "fire") { n = Math.max(26, Math.round(W / 22)); for (i = 0; i < n; i++) parts.push(ember(true)); }
+      else if (scene === "rain") { n = Math.max(80, Math.min(230, Math.round(W / 5))); for (i = 0; i < n; i++) parts.push({ x: Math.random() * W, y: Math.random() * H, l: 12 + Math.random() * 22, v: 0.55 + Math.random() * 0.6, a: 0.12 + Math.random() * 0.22 }); }
+      else if (scene === "forest") { for (i = 0; i < 34; i++) parts.push({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 0.02, vy: (Math.random() - 0.5) * 0.015, p: Math.random() * 6.28, r: 1 + Math.random() * 1.6 }); }
+    }
+    function applyPhoto() {
+      var ph = document.getElementById("photo"), sc = document.getElementById("scrim");
+      phOn = !!photoOk[scene];
+      if (phOn) ph.style.backgroundImage = "url(bg/" + scene + ".jpg)";
+      ph.classList.toggle("on", phOn); sc.classList.toggle("on", phOn);
+    }
+    window.__scene = function (k) {
+      if (k === "off") k = "cosmos";
+      if (k === scene && parts.length + (k === "cosmos" ? 1 : 0) > 0) return;
+      scene = k; document.documentElement.setAttribute("data-scene", k);
+      mkParts();
+      if (photoOk[k] === undefined) {
+        var im = new Image();
+        im.onload = function () { photoOk[k] = true; if (scene === k) applyPhoto(); };
+        im.onerror = function () { photoOk[k] = false; };
+        im.src = "bg/" + k + ".jpg";
+      }
+      applyPhoto();
+      c.classList.remove("swap"); void c.offsetWidth; c.classList.add("swap");
+    };
+    function glow(cx, cy, r, col, a) {
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, "rgba(" + col + "," + a + ")"); g.addColorStop(1, "rgba(" + col + ",0)");
+      ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+    function drawScene(t, dt) {
+      var i, q;
+      if (scene === "fire") {
+        if (!phOn) {
+          var fl = 0.5 + 0.25 * Math.sin(t * 0.007) + 0.25 * Math.sin(t * 0.0131 + 1.3);
+          glow(W * 0.5, H * 1.08, H * 0.95, "255,120,30", 0.16 + 0.12 * fl);
+          glow(W * 0.22, H * 1.02, H * 0.6, "255,90,20", 0.07 + 0.06 * fl);
+          glow(W * 0.8, H * 1.02, H * 0.6, "255,90,20", 0.07 + 0.06 * (1 - fl));
+        }
+        for (i = 0; i < parts.length; i++) {
+          q = parts[i]; q.x += q.vx * dt + Math.sin(t * 0.002 + q.p) * 0.18; q.y += q.vy * dt;
+          if (q.y < -10) parts[i] = q = ember(false);
+          ctx.fillStyle = "rgba(255," + Math.round(130 + 90 * (q.y / H)) + ",60," + (q.a * Math.min(1, q.y / (H * 0.8)) * (0.6 + 0.4 * Math.sin(t * 0.01 + q.p))) + ")";
+          ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283); ctx.fill();
+        }
+      } else if (scene === "rain") {
+        if (!phOn) { var mg = ctx.createLinearGradient(0, H * 0.6, 0, H); mg.addColorStop(0, "rgba(120,150,180,0)"); mg.addColorStop(1, "rgba(120,150,180,0.12)"); ctx.fillStyle = mg; ctx.fillRect(0, H * 0.6, W, H * 0.4); }
+        ctx.lineWidth = 1; ctx.lineCap = "round";
+        for (i = 0; i < parts.length; i++) {
+          q = parts[i]; q.y += q.v * dt * 1.1; q.x += q.v * dt * 0.14;
+          if (q.y > H + 30) { q.y = -30; q.x = Math.random() * W - 40; }
+          ctx.strokeStyle = "rgba(190,215,240," + q.a + ")";
+          ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.l * 0.14, q.y - q.l); ctx.stroke();
+        }
+      } else if (scene === "forest") {
+        if (!phOn) {
+          var gcol = "220,245,150";
+          for (i = 0; i < 5; i++) {
+            var x0 = W * (0.1 + i * 0.2) + Math.sin(t * 0.0002 + i) * 30, al = 0.035 + 0.025 * Math.sin(t * 0.0004 + i * 1.7);
+            var rg = ctx.createLinearGradient(x0, 0, x0 + W * 0.18, H);
+            rg.addColorStop(0, "rgba(" + gcol + "," + al * 2 + ")"); rg.addColorStop(1, "rgba(" + gcol + ",0)");
+            ctx.fillStyle = rg; ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + W * 0.07, 0); ctx.lineTo(x0 + W * 0.3, H); ctx.lineTo(x0 + W * 0.12, H); ctx.fill();
+          }
+        }
+        for (i = 0; i < parts.length; i++) {
+          q = parts[i]; q.x += q.vx * dt + Math.sin(t * 0.0006 + q.p) * 0.1; q.y += q.vy * dt + Math.cos(t * 0.0005 + q.p) * 0.08;
+          if (q.x < -10) q.x = W + 10; if (q.x > W + 10) q.x = -10; if (q.y < -10) q.y = H + 10; if (q.y > H + 10) q.y = -10;
+          var fa = 0.15 + 0.7 * Math.max(0, Math.sin(t * 0.0015 + q.p * 3));
+          glow(q.x, q.y, 9 + q.r * 3, "230,255,150", fa * 0.5);
+          ctx.fillStyle = "rgba(255,255,220," + fa + ")"; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * 0.8, 0, 6.283); ctx.fill();
+        }
+      } else if (scene === "ocean") {
+        if (!phOn) {
+          glow(W * 0.72, H * 0.18, H * 0.5, "190,215,255", 0.10);
+          var cols = ["10,70,120", "8,95,150", "20,125,180"];
+          for (i = 0; i < 3; i++) {
+            var base = H * (0.72 + i * 0.09), amp = 10 + i * 6, spd = 0.0004 + i * 0.00018;
+            ctx.fillStyle = "rgba(" + cols[i] + "," + (0.22 + i * 0.07) + ")"; ctx.beginPath(); ctx.moveTo(0, H);
+            for (var xx = 0; xx <= W; xx += 12) ctx.lineTo(xx, base + Math.sin(xx * 0.008 + t * spd * 3 + i) * amp + Math.sin(xx * 0.017 - t * spd * 2) * amp * 0.5);
+            ctx.lineTo(W, H); ctx.fill();
+          }
+        }
+      }
+    }
+    function init() {
+      W = window.innerWidth; H = window.innerHeight;
+      c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var n = Math.min(260, Math.round(W * H / 8000));
+      stars = [];
+      for (var i = 0; i < n; i++) {
+        stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.1 + 0.3, a: Math.random() * 0.5 + 0.25, p: Math.random() * 6.28, s: Math.random() * 0.0015 + 0.0004 });
+      }
+      cons = CONS.map(function (k) {
+        var w = Math.min(Math.max(k.minw, k.fw * W), W * 0.46), h = w / k.asp;
+        var left = Math.max(10, Math.min(W - w - 10, k.cx * W - w / 2));
+        var top = Math.max(10, Math.min(H - h - 28, k.cy * H - h / 2));
+        return { n: k.n, l: k.l, left: left, top: top, w: w, h: h, pts: k.p.map(function (q) { return [left + q[0] * w, top + q[1] * h]; }) };
+      });
+      paintBG();
+    }
+    function draw(t) {
+      var dt = Math.min(50, Math.max(0, t - lastT)); lastT = t;
+      ctx.clearRect(0, 0, W, H);
+      if (scene !== "cosmos") { drawScene(t, dt); return; }
+      if (phOn) return;
+      ctx.drawImage(bgc, 0, 0, W, H);
+      if (!reduce) {
+        if (!shoot && t > nextShoot) { shoot = { x: Math.random() * W * 0.7, y: Math.random() * H * 0.35, t0: t }; }
+        if (shoot) {
+          var k = (t - shoot.t0) / 1100;
+          if (k >= 1) { shoot = null; nextShoot = t + 9000 + Math.random() * 10000; }
+          else {
+            var sx = shoot.x + k * W * 0.28, sy = shoot.y + k * H * 0.16, tg = ctx.createLinearGradient(sx, sy, sx - 70, sy - 40);
+            tg.addColorStop(0, "rgba(255,250,230," + (0.9 * (1 - k)) + ")"); tg.addColorStop(1, "rgba(255,250,230,0)");
+            ctx.strokeStyle = tg; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - 70, sy - 40); ctx.stroke();
+          }
+        }
+      }
+      ctx.fillStyle = "#F4EBD0";
+      var i;
+      for (i = 0; i < stars.length; i++) {
+        var s = stars[i];
+        ctx.globalAlpha = s.a * (reduce ? 1 : (0.65 + 0.35 * Math.sin(t * s.s + s.p)));
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      cons.forEach(function (k) {
+        ctx.strokeStyle = "rgba(170, 196, 255, 0.26)"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        k.l.forEach(function (e) { ctx.moveTo(k.pts[e[0]][0], k.pts[e[0]][1]); ctx.lineTo(k.pts[e[1]][0], k.pts[e[1]][1]); });
+        ctx.stroke();
+        ctx.shadowColor = "rgba(180, 205, 255, 0.95)"; ctx.shadowBlur = 9; ctx.fillStyle = "#FFF6DA";
+        k.pts.forEach(function (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 2.4, 0, 6.283); ctx.fill(); });
+        ctx.shadowBlur = 0;
+        ctx.font = "12px 'JetBrains Mono', ui-monospace, monospace"; ctx.fillStyle = "rgba(196, 210, 245, 0.55)"; ctx.textAlign = "center";
+        ctx.fillText(k.n.toUpperCase(), k.left + k.w / 2, k.top + k.h + 20);
+      });
+    }
+    function loop(t) { if (!document.hidden) draw(t); window.requestAnimationFrame(loop); }
+    init(); mkParts(); draw(0);
+    if (!reduce) window.requestAnimationFrame(loop);
+    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { init(); draw(0); }, 150); });
+  })();
+
+  /* ---------- data ---------- */
+  var TR = { "Китай": 8, "Индия": 30, "Ближний Восток": 52, "Америка": 95, "Африка": 140, "Украина": 175, "Греция": 205, "Европа": 235, "Рим": 270, "Япония": 320 };
+  var TRN = { "Китай": "Древний Китай", "Индия": "Индия", "Ближний Восток": "Ближний Восток", "Америка": "Америка", "Африка": "Африка", "Украина": "Украина", "Греция": "Древняя Греция", "Европа": "Европа", "Рим": "Древний Рим", "Япония": "Япония" };
+  var TH = ["Знание", "Жизнь", "Покой", "Труд", "Дружба", "Мир", "Счастье", "Свобода", "Перемены", "Смысл", "Любовь"];
+  function e(id, a, s, tr, y, th, t, q, ev) { return { id: id, a: a, s: s, tr: tr, y: y, th: th.split(","), t: t, q: q, ev: ev || null }; }
+  var S = [
+    e(3, "Конфуций", "«Лунь юй», 2.15", "Китай", -500, "Знание", "Учение без размышления бесполезно, но и размышление без учения опасно.", "Чего в вашей жизни сейчас больше: учения или размышления?"),
+    e(5, "Лао-цзы", "«Дао дэ цзин», гл. 64", "Китай", -500, "Труд,Перемены", "Путешествие в тысячу верст начинается одним шагом.", "Какой первый шаг вы откладываете, потому что весь путь кажется слишком длинным?"),
+    e(16, "Дхаммапада", "«Дхаммапада», 5, изречение Будды", "Индия", -400, "Мир,Любовь", "Ибо не ненавистью побеждается исходящее из ненависти: оно угашается любовью — таков вечный закон.", "Кому вы можете ответить не злостью, а спокойствием?"),
+    e(27, "Екклесиаст", "Екклесиаст, 3:1", "Ближний Восток", -300, "Жизнь,Перемены", "Всему своё время, и время всякой вещи под небом.", "Какому делу в вашей жизни сейчас пришло время, а какое уже закончилось?"),
+    e(30, "Книга Притчей", "Книга Притчей, 16:32", "Ближний Восток", -500, "Покой,Свобода", "Долготерпеливый лучше храброго, и владеющий собою лучше завоевателя города.", "В какой ситуации вам сегодня пригодилось бы терпение?"),
+    e(31, "Книга Притчей", "Книга Притчей, 15:1", "Ближний Восток", -500, "Мир", "Кроткий ответ отвращает гнев, а оскорбительное слово возбуждает ярость.", "С кем вам стоит сегодня заговорить мягче?"),
+    e(32, "Книга Притчей", "Книга Притчей, 17:28", "Ближний Восток", -500, "Знание", "И глупец, когда молчит, может показаться мудрым.", "В каком разговоре вам лучше промолчать?"),
+    e(33, "Книга Притчей", "Книга Притчей, 4:23", "Ближний Восток", -500, "Жизнь,Любовь", "Больше всего хранимого храни сердце твое, потому что из него источники жизни.", "Что вы допускаете в своё сердце, а что стоит оставить за дверью?"),
+    e(34, "Екклесиаст", "Екклесиаст, 4:10", "Ближний Восток", -300, "Дружба", "Если упадет один, то другой поднимет товарища своего.", "Кто поднимал вас в трудное время и кого поднимали вы?"),
+    e(35, "Евангелие от Луки", "Евангелие от Луки, 6:31", "Ближний Восток", 80, "Мир,Любовь", "И как хотите, чтобы с вами поступали люди, так и вы поступайте с ними.", "Как вы хотите, чтобы с вами обошлись сегодня, и как можете так же обойтись с другим?"),
+    e(36, "Евангелие от Луки", "Евангелие от Луки, 6:37", "Ближний Восток", 80, "Мир,Знание", "Не судите, и не будете судимы.", "Кого вы осуждаете, не зная всей его истории?"),
+    e(37, "Апостол Павел", "1-е послание к Коринфянам, 13:4", "Ближний Восток", 55, "Любовь", "Любовь долготерпит, милосердствует, любовь не завидует, любовь не превозносится, не гордится.", "Какое из этих качеств вам сейчас нужнее всего?"),
+    e(40, "Гераклит, в пересказе Платона", "Платон, «Кратил», 402a", "Греция", -500, "Перемены", "В одну и ту же реку нельзя войти дважды.", "Что изменилось в вас так, что вы уже не тот человек, каким были год назад?"),
+    e(47, "Аристотель", "«Никомахова этика», книга IX", "Греция", -340, "Дружба", "Друг — это другой я.", "Кто в вашей жизни такой «другой вы»?"),
+    e(50, "Дельфийское изречение", "надпись в храме Аполлона в Дельфах", "Греция", -600, "Знание,Свобода", "Познай самого себя.", "С чего вы начали бы знакомство с собой сегодня?"),
+    e(63, "Мишель де Монтень", "«Опыты», II.12", "Европа", 1580, "Знание", "Что я знаю?", "Какая из ваших уверенностей выдержит этот вопрос?"),
+    e(64, "Фрэнсис Бэкон", "«Священные размышления», 1597", "Европа", 1597, "Знание", "Знание само есть сила.", "Какое знание сделало вас сильнее?"),
+    e(80, "Григорий Сковорода", "надгробная надпись", "Украина", 1794, "Свобода", "Мир ловил меня, но не поймал.", "От чего вам нужно освободиться, чтобы мир вас не поймал?"),
+    e(86, "Народная пословица", "народная мудрость", "Украина", null, "Жизнь,Мир", "Не место красит человека, а человек место.", "Какое место вы делаете лучше своим присутствием?"),
+    e(87, "Народная пословица", "народная мудрость", "Украина", null, "Покой,Мир", "Утро вечера мудренее.", "Какой вопрос стоит отложить до утра?"),
+    e(88, "Народная пословица", "народная мудрость", "Украина", null, "Перемены,Жизнь", "Нет худа без добра.", "Что хорошего можно рассмотреть в вашей нынешней трудности?"),
+    e(92, "Пословица суахили", "народная мудрость", "Африка", null, "Покой,Труд", "От спешки не жди благословения.", "Что вы делаете в спешке, хотя можно спокойно?"),
+    e(95, "Японская пословица", "народная мудрость", "Япония", null, "Перемены,Труд", "Семь раз упадёшь — восемь раз встань.", "О каком падении вы вспоминаете чаще, чем о том, как поднялись?"),
+    e(100, "Японское изречение", "ити-го ити-э", "Япония", null, "Жизнь,Дружба", "Каждая встреча бывает лишь раз.", "Какую встречу сегодня стоит прожить так, будто она единственная?"),
+    e(126, "Конфуций", "«Лунь юй», 4.17", "Китай", -500, "Знание,Дружба", "При виде достойного человека, думай о том, чтобы сравняться с ним, а при виде недостойного, исследуй самого себя.", "На кого вам сегодня хочется равняться и что в вашем поведении стоит рассмотреть внимательнее?"),
+    e(127, "Конфуций", "«Лунь юй», 15.30", "Китай", -500, "Знание,Перемены", "Ошибиться и не исправить ошибку — вот что действительно значит ошибиться.", "Какую ошибку вы продолжаете повторять, потому что не хотите её признать?"),
+    e(128, "Лао-цзы", "«Дао дэ цзин», гл. 15", "Китай", -500, "Покой", "Кто способен дать мутной воде отстояться, пока она сама не станет прозрачной?", "Что в вашей жизни сейчас нужно оставить в покое, чтобы оно отстоялось?"),
+    e(129, "Лао-цзы", "«Дао дэ цзин», гл. 48", "Китай", -500, "Знание,Свобода", "В учении с каждым днём что-то прибавляешь. На Пути с каждым днём от чего-то отказываешься.", "От чего вы готовы отказаться на этой неделе?"),
+    e(130, "Мэн-цзы", "«Мэн-цзы», 2А:2, в пересказе", "Китай", -320, "Труд,Покой", "Один человек так хотел ускорить рост всходов, что потянул каждый росток вверх. Когда его сын пришёл на поле, всходы уже увяли.", "Где вы торопите то, что должно расти само?"),
+    e(131, "Чжуан-цзы", "«Чжуан-цзы», гл. 1, в пересказе", "Китай", -300, "Покой,Счастье", "Ты огорчаешься, что твоё дерево ни на что не годится. Почему бы не лечь в его тени? Зато его не срубит топор.", "Что вы считаете в себе бесполезным, а оно, возможно, вас оберегает?"),
+    e(132, "Дхаммапада", "«Дхаммапада», 76, в пересказе", "Индия", -400, "Знание,Дружба", "На того, кто показывает тебе твои ошибки, смотри как на человека, который указал тебе, где спрятан клад.", "Кто недавно указал вам на ошибку и поблагодарили ли вы его?"),
+    e(133, "Дхаммапада", "«Дхаммапада», 63, в пересказе", "Индия", -400, "Знание", "Глупец, который видит собственную глупость, хотя бы в этом уже мудр. Но кто считает себя мудрым, не замечая её, тот и вправду глуп.", "В чём вы уверены так сильно, что давно перестали сомневаться?"),
+    e(134, "Дхаммапада", "«Дхаммапада», 100, в пересказе", "Индия", -400, "Покой,Мир", "Лучше одно слово, от которого становится спокойнее, чем тысяча слов без смысла.", "Какое одно слово вы можете сказать сегодня, чтобы кому-то стало спокойнее?"),
+    e(135, "Джалаладдин Руми", "«Маснави», книга III, в пересказе", "Ближний Восток", 1260, "Знание,Мир", "В темноте люди ощупывали слона, и каждый описывал его по-своему. Будь у каждого свеча, спор бы исчез.", "С кем вы спорите, потому что вы оба видите лишь часть целого?"),
+    e(136, "Ёсида Кэнко", "«Записки от скуки», эпизод 150, в пересказе", "Япония", 1330, "Труд,Знание", "Кто ждёт, пока научится, чтобы только тогда показаться людям, так и не овладевает ремеслом.", "Что вы откладываете, потому что вам ещё «не хватает умения»?"),
+    e(137, "Марк Аврелий", "«Размышления», 8.36, в пересказе", "Рим", 170, "Покой,Жизнь", "Не собирай разом все беды, которых ждёшь от жизни. Спроси о том, что происходит сейчас: что в этом действительно невыносимо?", "Что в вашей ситуации невыносимо прямо сейчас, а что только ожидается?"),
+    e(138, "Аристотель", "«Риторика», в пересказе", "Греция", -340, "Мир,Любовь", "Когда человек нам нравится, его проступок кажется пустяком. Когда мы его ненавидим, всё наоборот.", "Кому вы сегодня прощаете больше, потому что он вам дорог?"),
+    e(139, "Чжуан-цзы", "«Чжуан-цзы», гл. 3, в пересказе", "Китай", -300, "Труд,Знание", "Когда дохожу до трудного места, я не полагаюсь на привычку. Смотрю внимательнее, замедляюсь и едва двигаю ножом.", "Какому трудному месту в вашем деле нужно сегодня уделить больше внимания?"),
+    e(140, "Плутарх", "«О слушании», в пересказе", "Греция", 100, "Знание,Труд", "Если пришёл к соседу за огнём, не оставайся просто греться у его очага. Возьми огонь и разожги свой. Так же слушай и учителя.", "Что вы взяли у своих учителей и разожгли как собственное?"),
+    e(141, "Чжуан-цзы", "«Чжуан-цзы», гл. 7, в пересказе", "Китай", -300, "Покой,Знание", "Ум мудрого подобен зеркалу: он не тянется за тем, что ещё не пришло, и не держит того, что уже ушло.", "К чему вы всё ещё цепляетесь, а чего тревожно ждёте заранее?"),
+    e(142, "Сенека", "«Нравственные письма к Луцилию», 33, в пересказе", "Рим", 60, "Знание,Свобода", "Если довольствоваться тем, что уже открыли другие, нового не узнаешь. Кто только идёт следом, тот даже не ищет.", "Что вы принимаете на веру только потому, что так говорили до вас?"),
+    e(143, "Будда", "Калама сутта, в пересказе", "Индия", -500, "Знание,Свобода", "Не принимайте учение лишь потому, что так говорит ваш наставник. Посмотрите сами, к чему оно ведёт: к благу или к страданию.", "Какое убеждение вам стоит проверить собственным опытом?"),
+    e(144, "Аристотель", "«Никомахова этика», I.7", "Греция", -340, "Счастье,Жизнь", "Одна ласточка не делает лета. И одного удачного дня мало, чтобы назвать жизнь счастливой.", "Какой небольшой удачный день вы готовы заметить, не считая его итогом?"),
+    e(145, "Сенека", "«Нравственные письма к Луцилию», в пересказе", "Рим", 60, "Дружба,Знание", "Выбирай тех, рядом с кем становишься лучше. И не отталкивай тех, кому можешь помочь сам. Ведь мы учимся и тогда, когда учим.", "Рядом с кем вы становитесь лучше и кому можете помочь сами?"),
+    e(146, "Сократ у Платона", "Платон, «Апология Сократа», 22d, в пересказе", "Греция", -390, "Знание", "Я нашёл мастеров, которые знали многое, чего я не знал. Но каждый, кто хорошо знал своё ремесло, думал, что так же хорошо судит обо всём остальном.", "В чём вы чувствуете себя вправе судить, хотя не мастер?"),
+    e(147, "Чжуан-цзы", "«Чжуан-цзы», гл. 19, в пересказе", "Китай", -300, "Труд,Смысл", "В лесу я смотрю, как выросло каждое дерево. Если в его форме уже вижу будущую подставку для колокола, берусь за работу. Если нет, оставляю дерево в покое.", "За какое дело вам стоит браться только тогда, когда вы уже видите его форму?"),
+    e(148, "Эпиктет", "«Энхиридион», 10, в пересказе", "Рим", 108, "Покой,Жизнь", "Когда что-то случается, спроси себя: какая моя способность тут пригодится? Если тебя оскорбили, может пригодиться терпение.", "Какая ваша способность пригодится вам в сегодняшней трудности?"),
+    e(149, "Лао-цзы", "«Дао дэ цзин», гл. 11, в пересказе", "Китай", -500, "Смысл,Жизнь", "Сосуд лепят из глины. Но воду вмещает не глина, а пустота, которую оставили внутри.", "Какую пустоту в своей жизни вы могли бы не заполнять?")
+  ];
+  var usedTR = Object.keys(TR).filter(function (k) { return S.some(function (s) { return s.tr === k; }); });
+  var byId = {};
+  S.forEach(function (s) { byId[s.id] = s; });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { sel: null, tr: null, th: null, favOnly: false };
+  var favs = {}, notes = {};
+
+  function load(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (er) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (er) {} }
+  favs = load("lenta.favs", {});
+  notes = load("lenta.notes", {});
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function era(s) {
+    if (s.y === null) return "народная мудрость";
+    if (s.ev) return s.ev;
+    if (s.y < 0) return "ок. " + (-s.y) + " до н. э.";
+    if (s.y < 1500) return "ок. " + s.y + " г.";
+    return s.y + " г.";
+  }
+  function eraGroup(s) {
+    if (s.y === null) return "Народная мудрость";
+    if (s.y < 0) return "До н. э.";
+    if (s.y < 1000) return "I–X вв.";
+    if (s.y < 1800) return "XI–XVIII вв.";
+    return "XIX–XXI вв.";
+  }
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("on"); }, 1900);
+  }
+  function matches(s) {
+    if (state.tr && s.tr !== state.tr) return false;
+    if (state.th && s.th.indexOf(state.th) < 0) return false;
+    if (state.favOnly && !favs[s.id]) return false;
+    return true;
+  }
+  var sorted = S.slice().sort(function (a, b) {
+    if (a.y === null && b.y === null) return a.id - b.id;
+    if (a.y === null) return 1; if (b.y === null) return -1;
+    return a.y - b.y || a.id - b.id;
+  });
+
+  var d = new Date();
+  var dayNum = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5);
+  var dailyId = S[dayNum % S.length].id;
+  state.sel = dailyId;
+
+  function favCount() { return Object.keys(favs).filter(function (k) { return favs[k]; }).length; }
+
+  /* ---------- sound: ambient, bowl, recorded quotes ---------- */
+  var ac = null, ambGain = null, fxGain = null, qGain = null, curAmb = null, curSrc = null;
+  var duck = 1, speaking = false, rsess = 0, rTimers = [], entered = false;
+  var bufs = {}, qa = new Audio();
+  var amb = load("lenta.amb", { k: "cosmos", v: 50 });
+  if (["cosmos", "fire", "rain", "forest", "ocean", "off"].indexOf(amb.k) < 0) amb.k = "cosmos";
+  function pad3(n) { return ("00" + n).slice(-3); }
+  function vnote(msg) { $("voiceNote").textContent = msg || ""; }
+  function setSpeakUI(on) {
+    speaking = on;
+    $("speak").setAttribute("aria-pressed", on ? "true" : "false");
+    $("speakLbl").textContent = on ? "Стоп" : "Слушать";
+  }
+  function ensureAC() {
+    if (ac) return ac;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      ac = new AC();
+      var master = ac.createGain(); master.gain.value = 1; master.connect(ac.destination);
+      ambGain = ac.createGain(); ambGain.gain.value = 0; ambGain.connect(master);
+      fxGain = ac.createGain(); fxGain.gain.value = 0.9; fxGain.connect(master);
+      qGain = ac.createGain(); qGain.gain.value = 1; qGain.connect(master);
+    } catch (er) { ac = null; }
+    return ac;
+  }
+  function resumeAC() { if (ac && ac.state === "suspended") { try { ac.resume(); } catch (er) {} } }
+  function applyAmb() {
+    if (!ac) return;
+    var level = amb.k === "off" ? 0 : (amb.v / 100) * 0.6 * duck;
+    ambGain.gain.setTargetAtTime(level, ac.currentTime, 0.7);
+  }
+  function setDuck(v) { duck = v; applyAmb(); }
+  function noiseBuf(sec) {
+    var len = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  var SAMPLES = { fire: "audio/fire.mp3", rain: "audio/rain.mp3", forest: "audio/forest.mp3" };
+  var sampleBufs = {};
+  function loadSample(url) {
+    if (sampleBufs[url]) return Promise.resolve(sampleBufs[url]);
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error("http"); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); }); })
+      .then(function (b) { sampleBufs[url] = b; return b; });
+  }
+  function buildAmb(kind) {
+    var g = ac.createGain(); g.gain.value = 0; g.connect(ambGain);
+    var srcs = [], dead = false;
+    function later2(fn, ms) { setTimeout(function () { if (!dead) fn(); }, ms); }
+    function noise() { var s = ac.createBufferSource(); s.buffer = noiseBuf(4); s.loop = true; srcs.push(s); return s; }
+    function osc(type, f) { var o = ac.createOscillator(); o.type = type; o.frequency.value = f; srcs.push(o); return o; }
+    function filt(type, f) { var x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; return x; }
+    function gn(v) { var x = ac.createGain(); x.gain.value = v; return x; }
+    function layer(buf, hp, lp, vol, rate) {
+      var s = ac.createBufferSource(); s.buffer = buf; s.loop = true; if (rate) s.playbackRate.value = rate; srcs.push(s);
+      var a1 = filt("highpass", hp), a2 = filt("lowpass", lp), v = gn(vol);
+      s.connect(a1); a1.connect(a2); a2.connect(v); v.connect(g);
+    }
+    if (SAMPLES[kind]) {
+      var sg = gn(1.6); sg.connect(g);
+      loadSample(SAMPLES[kind]).then(function (buf) {
+        if (dead) return;
+        var s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(sg); s.start(); srcs.push(s);
+      }).catch(function () { vnote("Не удалось загрузить запись звука."); });
+    } else if (kind === "ocean") {
+      var no = noise(), ol = filt("lowpass", 700), wg = gn(0.55);
+      no.connect(ol); ol.connect(wg); wg.connect(g);
+      var lfo = osc("sine", 0.09), lg = gn(0.4); lfo.connect(lg); lg.connect(wg.gain);
+      var lfo2 = osc("sine", 0.05), lg2 = gn(300); lfo2.connect(lg2); lg2.connect(ol.frequency);
+    } else {
+      var cl = filt("lowpass", 1200), cg = gn(0.8);
+      [[110, 0.30], [164.81, 0.18], [220.5, 0.14], [329.63, 0.07], [659.25, 0.025]].forEach(function (p, i) {
+        var o = osc("sine", p[0]); o.detune.value = i % 2 ? 4 : -4;
+        var og = gn(p[1]); o.connect(og); og.connect(cl);
+      });
+      cl.connect(cg); cg.connect(g);
+      var lf = osc("sine", 0.06), lgn = gn(0.15); lf.connect(lgn); lgn.connect(cg.gain);
+    }
+    srcs.forEach(function (s) { s.start(); });
+    g.gain.setTargetAtTime(1, ac.currentTime, 0.8);
+    return { stop: function () {
+      dead = true;
+      g.gain.setTargetAtTime(0, ac.currentTime, 0.4);
+      setTimeout(function () { srcs.forEach(function (s) { try { s.stop(); } catch (er) {} }); try { g.disconnect(); } catch (er) {} }, 1800);
+    } };
+  }
+  function setAmbient(kind) {
+    amb.k = kind; save("lenta.amb", amb);
+    if (window.__scene) window.__scene(kind);
+    if (!ensureAC()) return;
+    resumeAC();
+    if (curAmb) { curAmb.stop(); curAmb = null; }
+    if (kind !== "off") curAmb = buildAmb(kind);
+    applyAmb();
+  }
+  function bowl(freq, vol, dur, when) {
+    var t = ac.currentTime + (when || 0);
+    [[1, 1], [2.76, 0.42], [5.4, 0.18]].forEach(function (p) {
+      var o = ac.createOscillator(); o.type = "sine"; o.frequency.value = freq * p[0];
+      var g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol * p[1], t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * (p[0] > 2 ? 0.6 : 1));
+      o.connect(g); g.connect(fxGain); o.start(t); o.stop(t + dur + 0.1);
+    });
+  }
+  function bowlStart() { bowl(293.66, 0.30, 5); bowl(440, 0.22, 5, 0.45); }
+  function bowlEnd() { bowl(220, 0.26, 5.5); }
+  function loadBuf(id) {
+    if (bufs[id]) return Promise.resolve(bufs[id]);
+    return fetch("audio/q" + pad3(id) + ".mp3").then(function (r) {
+      if (!r.ok) throw new Error("http"); return r.arrayBuffer();
+    }).then(function (ab) {
+      return new Promise(function (res, rej) { ac.decodeAudioData(ab, res, rej); });
+    }).then(function (b) { bufs[id] = b; return b; });
+  }
+  function later(fn, ms, my) {
+    rTimers.push(setTimeout(function () { if (my === rsess) fn(); }, ms));
+  }
+  function stopSpeak() {
+    rsess++;
+    rTimers.forEach(clearTimeout); rTimers = [];
+    if (curSrc) { try { curSrc.onended = null; curSrc.stop(); } catch (er) {} curSrc = null; }
+    try { qa.pause(); } catch (er) {}
+    if (ac) setDuck(1);
+    setSpeakUI(false);
+  }
+  function finish(my) {
+    later(function () {
+      if (ac) bowlEnd();
+      later(function () { setDuck(1); setSpeakUI(false); }, ac ? 2600 : 100, my);
+    }, 800, my);
+  }
+  function listen() {
+    if (speaking) { stopSpeak(); vnote(""); return; }
+    stopSpeak(); vnote("");
+    var s = byId[state.sel], my = rsess;
+    ensureAC(); resumeAC();
+    setSpeakUI(true);
+    if (!ac) {
+      qa.src = "audio/q" + pad3(s.id) + ".mp3";
+      qa.onended = function () { if (my === rsess) finish(my); };
+      qa.onerror = function () { if (my === rsess) { vnote("Не удалось загрузить запись."); stopSpeak(); } };
+      var pr = qa.play();
+      if (pr && pr.catch) pr.catch(function () { if (my === rsess) { vnote("Браузер не дал воспроизвести запись. Нажмите «Слушать» ещё раз."); stopSpeak(); } });
+      return;
+    }
+    var p = loadBuf(s.id);
+    bowlStart();
+    later(function () {
+      p.then(function (buf) {
+        if (my !== rsess) return;
+        setDuck(0.35);
+        var src = ac.createBufferSource(); src.buffer = buf; src.connect(qGain);
+        curSrc = src;
+        src.onended = function () { if (my === rsess) finish(my); };
+        src.start();
+      }).catch(function () {
+        if (my === rsess) { vnote("Не удалось загрузить или воспроизвести запись."); stopSpeak(); }
+      });
+    }, 2300, my);
+  }
+  $("speak").addEventListener("click", listen);
+  $("ambSel").value = amb.k; $("ambVol").value = amb.v;
+  if (window.__scene) window.__scene(amb.k);
+  $("ambSel").addEventListener("change", function () { setAmbient($("ambSel").value); });
+  $("ambVol").addEventListener("input", function () { amb.v = +$("ambVol").value; save("lenta.amb", amb); applyAmb(); });
+  document.addEventListener("visibilitychange", function () {
+    if (!ac) return;
+    try { if (document.hidden) ac.suspend(); else if (entered || speaking) ac.resume(); } catch (er) {}
+  });
+  function enter(withSound) {
+    entered = true;
+    $("gate").hidden = true;
+    if (!withSound) return;
+    ensureAC(); resumeAC();
+    if (amb.k !== "off") setAmbient(amb.k);
+    setTimeout(function () { if (!speaking) listen(); }, 1500);
+  }
+  $("enterSound").addEventListener("click", function () { enter(true); });
+  $("enterQuiet").addEventListener("click", function () { enter(false); });
+  try { $("enterSound").focus(); } catch (er) {}
+
+  /* ---------- render ---------- */
+  function renderFeatured() {
+    var s = byId[state.sel];
+    $("kicker").textContent = s.id === dailyId ? "Изречение дня" : "Изречение";
+    $("fq").textContent = "«" + s.t + "»";
+    $("fwho").textContent = s.a;
+    $("ftr").textContent = TRN[s.tr];
+    $("fdot").style.setProperty("--h", TR[s.tr]);
+    $("fera").textContent = era(s);
+    $("fsrc").textContent = s.s ? "Источник: " + s.s : "";
+    $("fask").textContent = s.q;
+    $("note").value = notes[s.id] || "";
+    var f = $("fav");
+    f.setAttribute("aria-pressed", favs[s.id] ? "true" : "false");
+    f.textContent = favs[s.id] ? "В избранном" : "В избранное";
+  }
+
+  function renderRail() {
+    var h = "", last = null;
+    sorted.forEach(function (s) {
+      var g = eraGroup(s);
+      if (g !== last) { h += '<span class="era-mark">' + esc(g) + "</span>"; last = g; }
+      var cur = s.id === state.sel ? ' aria-current="true"' : "";
+      var dim = matches(s) ? "" : " dim";
+      h += '<button class="node' + dim + '" data-id="' + s.id + '"' + cur + ' style="--h:' + TR[s.tr] + '" aria-label="' + esc(s.a) + '" title="' + esc(s.a) + '"><span class="pt"></span></button>';
+    });
+    $("rail").innerHTML = h;
+    var cs = byId[state.sel];
+    $("railcap").innerHTML = "<b>" + esc(cs.a) + "</b> <span>· " + esc(era(cs)) + " · " + esc(TRN[cs.tr]) + "</span>";
+  }
+
+  function renderChips() {
+    var h = '<button class="chip" data-tr="" aria-pressed="' + (!state.tr) + '">Все</button>';
+    h += usedTR.map(function (k) {
+      return '<button class="chip" data-tr="' + esc(k) + '" aria-pressed="' + (state.tr === k) + '"><span class="dot" style="--h:' + TR[k] + '"></span>' + esc(TRN[k]) + "</button>";
+    }).join("");
+    $("trChips").innerHTML = h;
+    var t = '<button class="chip" data-th="" aria-pressed="' + (!state.th && !state.favOnly) + '">Все</button>';
+    t += TH.map(function (k) {
+      return '<button class="chip" data-th="' + esc(k) + '" aria-pressed="' + (state.th === k) + '">' + esc(k) + "</button>";
+    }).join("");
+    t += '<button class="chip" data-fav="1" aria-pressed="' + state.favOnly + '">★ Избранное (' + favCount() + ")</button>";
+    $("thChips").innerHTML = t;
+  }
+
+  function renderGrid() {
+    var list = sorted.filter(matches);
+    $("empty").hidden = list.length > 0;
+    $("grid").innerHTML = list.map(function (s) {
+      var cur = s.id === state.sel ? ' aria-current="true"' : "";
+      return '<button class="card" data-id="' + s.id + '"' + cur + ">" +
+        '<p class="q">«' + esc(s.t) + "»</p>" +
+        '<span class="meta"><span class="pill"><span class="dot" style="--h:' + TR[s.tr] + '"></span><b>' + esc(s.a) + "</b></span>" +
+        (favs[s.id] ? '<span class="star" aria-label="в избранном">★</span>' : "") + "</span></button>";
+    }).join("");
+  }
+
+  function renderAll() { renderFeatured(); renderRail(); renderChips(); renderGrid(); }
+
+  function centerNode() {
+    var r = $("rail"), cur = r.querySelector('[aria-current="true"]');
+    if (cur) r.scrollLeft = Math.max(0, cur.offsetLeft - r.clientWidth / 2 + cur.offsetWidth / 2);
+  }
+  function select(id, scroll) {
+    stopSpeak(); vnote("");
+    state.sel = id; renderFeatured(); renderRail(); renderGrid();
+    if (scroll) { try { $("fq").scrollIntoView({ behavior: "smooth", block: "center" }); } catch (er) {} }
+    centerNode();
+  }
+  function step(dir) {
+    var list = sorted.filter(matches);
+    if (!list.length) return;
+    var i = -1;
+    list.forEach(function (s, k) { if (s.id === state.sel) i = k; });
+    var n = i < 0 ? (dir > 0 ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, i + dir));
+    select(list[n].id, false);
+  }
+
+  $("rail").addEventListener("click", function (ev) { var n = ev.target.closest(".node"); if (n) select(+n.dataset.id, false); });
+  $("grid").addEventListener("click", function (ev) { var c = ev.target.closest(".card"); if (c) select(+c.dataset.id, true); });
+  $("prev").addEventListener("click", function () { step(-1); });
+  $("next").addEventListener("click", function () { step(1); });
+  $("trChips").addEventListener("click", function (ev) {
+    var b = ev.target.closest(".chip"); if (!b) return;
+    state.tr = b.dataset.tr || null; renderChips(); renderRail(); renderGrid();
+  });
+  $("thChips").addEventListener("click", function (ev) {
+    var b = ev.target.closest(".chip"); if (!b) return;
+    if (b.dataset.fav) { state.favOnly = !state.favOnly; }
+    else { state.th = b.dataset.th || null; state.favOnly = false; }
+    renderChips(); renderRail(); renderGrid();
+  });
+  $("rand").addEventListener("click", function () {
+    var pool = sorted.filter(function (s) { return matches(s) && s.id !== state.sel; });
+    if (!pool.length) pool = S.filter(function (s) { return s.id !== state.sel; });
+    select(pool[Math.floor(Math.random() * pool.length)].id, false);
+  });
+  $("fav").addEventListener("click", function () {
+    var id = state.sel;
+    if (favs[id]) delete favs[id]; else favs[id] = true;
+    save("lenta.favs", favs);
+    renderFeatured(); renderChips(); renderGrid(); renderRail();
+    toast(favs[id] ? "Добавлено в избранное" : "Убрано из избранного");
+  });
+  $("copy").addEventListener("click", function () {
+    var s = byId[state.sel];
+    var txt = "«" + s.t + "» — " + s.a + (s.s ? " (" + s.s + ")" : "");
+    var fail = function () { toast("Не удалось скопировать"); };
+    try { navigator.clipboard.writeText(txt).then(function () { toast("Скопировано"); }, fail); } catch (er) { fail(); }
+  });
+  $("note").addEventListener("input", function () {
+    var v = $("note").value;
+    if (v.trim()) notes[state.sel] = v; else delete notes[state.sel];
+    save("lenta.notes", notes);
+  });
+
+  /* ---------- tabs ---------- */
+  function showTab(name) {
+    var quiz = name === "quiz";
+    $("tab-read").setAttribute("aria-selected", String(!quiz));
+    $("tab-quiz").setAttribute("aria-selected", String(quiz));
+    $("panel-read").hidden = quiz; $("panel-quiz").hidden = !quiz;
+    $("panel-read").style.display = quiz ? "none" : "flex";
+    stopSpeak();
+    if (quiz && !qCur) nextQ();
+  }
+  $("tab-read").addEventListener("click", function () { showTab("read"); });
+  $("tab-quiz").addEventListener("click", function () { showTab("quiz"); });
+
+  /* ---------- quiz ---------- */
+  var qPool = [], qCur = null, qScore = 0, qTotal = 0;
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function renderScore() { $("score").textContent = "Верно: " + qScore + " из " + qTotal; }
+  function nextQ() {
+    if (!qPool.length) qPool = shuffle(S.map(function (s) { return s.id; }));
+    qCur = byId[qPool.pop()];
+    var others = shuffle(usedTR.filter(function (k) { return k !== qCur.tr; })).slice(0, 3);
+    var opts = shuffle([qCur.tr].concat(others));
+    $("qq").textContent = "«" + qCur.t + "»";
+    $("opts").innerHTML = opts.map(function (k) {
+      return '<button class="opt" data-k="' + esc(k) + '"><span class="dot" style="--h:' + TR[k] + '"></span>' + esc(TRN[k]) + "</button>";
+    }).join("");
+    $("result").innerHTML = "";
+    renderScore();
+  }
+  $("opts").addEventListener("click", function (ev) {
+    var b = ev.target.closest(".opt"); if (!b || b.disabled) return;
+    var ok = b.dataset.k === qCur.tr;
+    qTotal++; if (ok) qScore++;
+    Array.prototype.forEach.call($("opts").children, function (el) {
+      el.disabled = true;
+      if (el.dataset.k === qCur.tr) el.classList.add("correct");
+      else if (el === b) el.classList.add("wrong");
+    });
+    $("result").innerHTML =
+      '<div class="reveal">' +
+      '<p class="verdict ' + (ok ? "ok" : "no") + '">' + (ok ? "Верно." : "Не совсем. Это изречение из традиции: " + esc(TRN[qCur.tr]) + ".") + "</p>" +
+      "<div><b>" + esc(qCur.a) + '</b> <span class="era">' + esc(era(qCur)) + "</span></div>" +
+      '<p class="src" style="margin:0">' + esc(qCur.s) + "</p>" +
+      '<p class="ask">' + esc(qCur.q) + "</p>" +
+      '<div class="actions" style="margin-top:.4rem"><button class="btn primary" id="nextQ">Дальше</button></div></div>';
+    renderScore();
+    $("nextQ").focus();
+  });
+  $("result").addEventListener("click", function (ev) { if (ev.target.id === "nextQ") nextQ(); });
+
+  /* ---------- push (test) ---------- */
+  var VAPID_PUBLIC = "BPn4HdzDGkcX7yECgJDxUkLOI-2P4eYt2slRK_aj1RamBcWnCAImmNIgBEcE8k0dJCwJDWCFvreVotKVwQfU20g";
+  function b64u(s) {
+    var p = "=".repeat((4 - s.length % 4) % 4), b = (s + p).replace(/-/g, "+").replace(/_/g, "/"), r = atob(b), o = new Uint8Array(r.length);
+    for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i);
+    return o;
+  }
+  var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  var swReg = null;
+  function pstatus(m) { $("pushStatus").textContent = m; }
+  function pushOnUI(sub) {
+    $("pushCode").value = JSON.stringify(sub.toJSON());
+    $("pushCodeRow").hidden = false; $("pushOn").hidden = true; $("pushOff").hidden = false;
+    pstatus("Уведомления включены на этом устройстве.");
+  }
+  function pushOffUI(msg) {
+    $("pushCodeRow").hidden = true; $("pushOn").hidden = false; $("pushOff").hidden = true; $("pushOn").disabled = !swReg;
+    pstatus(msg || "Уведомления выключены.");
+  }
+  if (!pushOK) {
+    if (isIOS && !standalone) { $("pushHint").hidden = false; pstatus("Сначала добавьте сайт на экран «Домой»."); }
+    else pstatus("Этот браузер не поддерживает уведомления. На iPhone откройте сайт с иконки на экране «Домой», на Android используйте Chrome.");
+  } else {
+    navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+      swReg = reg;
+      return reg.pushManager.getSubscription();
+    }).then(function (sub) {
+      if (sub && Notification.permission === "granted") pushOnUI(sub);
+      else if (Notification.permission === "denied") pushOffUI("Разрешение отклонено. Откройте «Настройки», затем «Уведомления», найдите «Лента мудрости» и включите.");
+      else pushOffUI("Уведомления выключены.");
+    }).catch(function () { pstatus("Не удалось подготовить уведомления на этом устройстве."); });
+  }
+  $("pushOn").addEventListener("click", function () {
+    if (!swReg) return;
+    swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }).then(pushOnUI).catch(function (er) {
+      if (Notification.permission === "denied") pushOffUI("Разрешение отклонено. Откройте «Настройки», затем «Уведомления», найдите «Лента мудрости» и включите.");
+      else pstatus("Не удалось включить уведомления: " + (er && er.message ? er.message : "ошибка"));
+    });
+  });
+  $("pushOff").addEventListener("click", function () {
+    if (!swReg) return;
+    swReg.pushManager.getSubscription().then(function (s) { return s ? s.unsubscribe() : null; }).then(function () { pushOffUI(); });
+  });
+  $("pushCopy").addEventListener("click", function () {
+    var ta = $("pushCode");
+    function fallback() { ta.focus(); ta.select(); try { document.execCommand("copy"); pstatus("Код скопирован."); } catch (er) { pstatus("Выделите код и скопируйте вручную."); } }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(function () { pstatus("Код скопирован."); }, fallback); else fallback();
+  });
+
+  /* ---------- open a given saying from a notification ---------- */
+  function openQuote(id) {
+    id = +id; if (!byId[id]) return;
+    $("gate").hidden = true;
+    showTab("read"); select(id, false); window.scrollTo(0, 0);
+  }
+  function fromHash() { var m = /quote=(\d+)/.exec(location.hash); if (m) openQuote(m[1]); }
+  window.addEventListener("hashchange", fromHash);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (ev) { if (ev.data && ev.data.quote) openQuote(ev.data.quote); });
+  fromHash();
+
+  $("stats").textContent = S.length + " изречений с озвучкой · " + usedTR.length + " традиций · более двух тысяч лет";
+  renderAll();
+  setTimeout(centerNode, 60);
+})();
+</script>
+
+</body>
+</html>
