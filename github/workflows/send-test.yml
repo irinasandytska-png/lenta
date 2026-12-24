@@ -1,0 +1,27 @@
+name: Send test notification
+on:
+  workflow_dispatch:
+    inputs:
+      quote:
+        description: "Номер цитаты"
+        default: "144"
+      delay:
+        description: "Пауза в секундах: успейте заблокировать телефон"
+        default: "20"
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install web-push@4.0.0
+      - run: node send.mjs
+        env:
+          QUOTE_ID: ${{ inputs.quote }}
+          DELAY: ${{ inputs.delay }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          VAPID_PUBLIC_KEY: BPn4HdzDGkcX7yECgJDxUkLOI-2P4eYt2slRK_aj1RamBcWnCAImmNIgBEcE8k0dJCwJDWCFvreVotKVwQfU20g
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          TEST_SUBSCRIPTION: ${{ secrets.TEST_SUBSCRIPTION }}
