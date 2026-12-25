@@ -207,6 +207,11 @@ label.hint { margin: 0; }
           <button class="btn" id="fav" aria-pressed="false">В избранное</button>
           <button class="btn" id="copy">Скопировать</button>
         </div>
+        <div class="actions" id="bgBar" style="margin-top:.7rem" hidden>
+          <button class="btn" id="bgToggle">Остановить фон</button>
+          <button class="btn" id="bgMore" hidden>Ещё 5 минут</button>
+        </div>
+        <p class="hint" id="bgStatus" style="margin:.5rem 0 0" hidden></p>
         <details class="vset">
           <summary>Звук и фон</summary>
           <div class="vrows">
@@ -647,6 +652,8 @@ label.hint { margin: 0; }
   var amb = load("lenta.amb", { k: "cosmos", v: 50 });
   if (["cosmos", "fire", "rain", "forest", "ocean", "off"].indexOf(amb.k) < 0) amb.k = "cosmos";
   function pad3(n) { return ("00" + n).slice(-3); }
+  var TAIL_MS = (window.__lentaCfg && window.__lentaCfg.tail) || 300000, FADE_MS = (window.__lentaCfg && window.__lentaCfg.fade) || 18000, EXT_MS = (window.__lentaCfg && window.__lentaCfg.ext) || 300000;
+  var userPaused = false, endAt = 0, fadeUntil = 0, bgEnded = false, sessGain = null, relTimer = null, lastState = "";
   var alogLines = [], ambWanted = false, ambBuiltAt = 0, silentCount = 0, resumeTries = 0, rebuilds = 0, okTicks = 0, an = null, anBuf = null;
   function alog(msg) {
     var d = new Date(), z = function (n) { return ("0" + n).slice(-2); };
@@ -668,13 +675,23 @@ label.hint { margin: 0; }
     try {
       ac = new AC();
       var master = ac.createGain(); master.gain.value = 1; master.connect(ac.destination);
-      ambGain = ac.createGain(); ambGain.gain.value = 0; ambGain.connect(master);
+      sessGain = ac.createGain(); sessGain.gain.value = 1; sessGain.connect(master);
+      ambGain = ac.createGain(); ambGain.gain.value = 0; ambGain.connect(sessGain);
       fxGain = ac.createGain(); fxGain.gain.value = 0.9; fxGain.connect(master);
       qGain = ac.createGain(); qGain.gain.value = 1; qGain.connect(master);
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (er) {}
       an = ac.createAnalyser(); an.fftSize = 1024; anBuf = new Float32Array(an.fftSize);
       var zero = ac.createGain(); zero.gain.value = 0; ambGain.connect(an); an.connect(zero); zero.connect(ac.destination);
-      ac.onstatechange = function () { alog("состояние звука: " + ac.state); if (ac.state !== "running") tryResume(); };
+      var me = ac; lastState = me.state;
+      me.onstatechange = function () {
+        if (me !== ac) return;
+        var prev = lastState; lastState = me.state;
+        alog("состояние звука: " + me.state);
+        if (me.state !== "running") { if (!document.hidden && ((ambWanted && !userPaused) || speaking)) tryResume(); }
+        else if (prev && prev !== "running" && curAmb && ambWanted && !userPaused && !document.hidden) {
+          alog("после перерыва пересобираю фон"); setAmbient(amb.k, true);
+        }
+      };
       alog("звук создан, частота " + ac.sampleRate + ", состояние " + ac.state);
     } catch (er) { ac = null; }
     return ac;
@@ -684,6 +701,44 @@ label.hint { margin: 0; }
     try { var p = ac.resume(); if (p && p.catch) p.catch(function () {}); } catch (er) {}
   }
   function resumeAC() { tryResume(); }
+  // Полностью закрыть звуковой контекст: iPhone отпускает аудиосессию, а следующий запуск получает свежий контекст.
+  function closeAudio(why) {
+    if (!ac) return;
+    var c = ac;
+    if (curAmb) { try { curAmb.stop(); } catch (er) {} }
+    ac = null; ambGain = null; fxGain = null; qGain = null; sessGain = null; an = null; curAmb = null; curSrc = null; lastState = "";
+    try { c.onstatechange = null; } catch (er) {}
+    try { var pr = c.close(); if (pr && pr.catch) pr.catch(function () {}); } catch (er) {}
+    alog("звук закрыт: " + why);
+  }
+  function releaseSoon() {
+    clearTimeout(relTimer);
+    relTimer = setTimeout(function () { if (ac && !ambWanted && !speaking && !curSrc) closeAudio("ничего не играет"); }, 2500);
+  }
+  // Вызывать только из нажатия. Если контекст не работает, берём новый и возвращаем фон, если он должен играть.
+  function freshAudio() {
+    clearTimeout(relTimer);
+    var had = ambWanted && !userPaused;
+    if (ac && ac.state !== "running") closeAudio("не работал (" + ac.state + ")");
+    ensureAC(); tryResume();
+    if (ac && had && !curAmb) setAmbient(amb.k, true);
+  }
+  function whenRunning(ms) {
+    return new Promise(function (res) {
+      var t0 = Date.now();
+      (function poll() {
+        if (!ac) return res(false);
+        if (ac.state === "running") return res(true);
+        if (Date.now() - t0 > ms) return res(false);
+        tryResume(); setTimeout(poll, 100);
+      })();
+    });
+  }
+  function sessRestore(sec) {
+    if (!ac || !sessGain) return;
+    var g = sessGain.gain, t = ac.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(1, t + sec);
+  }
   function applyAmb() {
     if (!ac) return;
     var level = amb.k === "off" ? 0 : (amb.v / 100) * 0.6 * duck;
@@ -721,7 +776,7 @@ label.hint { margin: 0; }
       loadSample(SAMPLES[kind]).then(function (buf) {
         if (dead) return;
         var s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(sg); s.start(); srcs.push(s);
-      }).catch(function () { vnote("Не удалось загрузить запись звука."); });
+      }).catch(function () { if (!dead) vnote("Не удалось загрузить запись звука."); });
     } else if (kind === "ocean") {
       var no = noise(), ol = filt("lowpass", 700), wg = gn(0.55);
       no.connect(ol); ol.connect(wg); wg.connect(g);
@@ -744,17 +799,98 @@ label.hint { margin: 0; }
       setTimeout(function () { srcs.forEach(function (s) { try { s.stop(); } catch (er) {} }); try { g.disconnect(); } catch (er) {} }, 1800);
     } };
   }
-  function setAmbient(kind) {
+  function setAmbient(kind, auto) {
     amb.k = kind; save("lenta.amb", amb);
     if (window.__scene) window.__scene(kind);
-    ambWanted = kind !== "off";
+    if (!auto) {
+      userPaused = false; bgEnded = false;
+      if (fadeUntil) { fadeUntil = 0; endAt = Date.now() + EXT_MS; }
+    }
+    if (kind === "off") {
+      if (curAmb) { curAmb.stop(); curAmb = null; }
+      ambWanted = false; endAt = 0; fadeUntil = 0;
+      if (!speaking) releaseSoon();
+      bgUI(); return;
+    }
+    ambWanted = true;
+    clearTimeout(relTimer);
     if (!ensureAC()) return;
     resumeAC();
     if (curAmb) { curAmb.stop(); curAmb = null; }
-    if (kind !== "off") curAmb = buildAmb(kind);
+    curAmb = buildAmb(kind);
+    if (!fadeUntil) sessRestore(0.2);
     ambBuiltAt = Date.now(); silentCount = 0;
     alog("фон: " + kind + ", громкость " + amb.v);
-    applyAmb();
+    applyAmb(); bgUI();
+  }
+  /* ---- сценарий фона: после цитаты ещё 5 минут, затем затухание ---- */
+  function bgPlaying() { return !!curAmb && ambWanted; }
+  function fmtLeft(ms) { var s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+  function bgUI() {
+    var bar = $("bgBar"); if (!bar) return;
+    var show = $("gate").hidden && amb.k !== "off";
+    bar.hidden = !show; $("bgStatus").hidden = !show;
+    if (!show) return;
+    var playing = bgPlaying();
+    $("bgToggle").textContent = playing ? "Остановить фон" : "Включить фон";
+    $("bgMore").hidden = playing ? !endAt : !bgEnded;
+    var st = "";
+    if (playing && fadeUntil) st = "Фон затихает…";
+    else if (playing && endAt) st = "Фон выключится через " + fmtLeft(endAt - Date.now());
+    else if (!playing) st = userPaused ? "Фон остановлен." : (bgEnded ? "Фон затих." : "Фон выключен.");
+    $("bgStatus").textContent = st;
+  }
+  function startTail() {
+    if (!bgPlaying() || userPaused) return;
+    endAt = Date.now() + TAIL_MS; fadeUntil = 0; sessRestore(0.3);
+    alog("после цитаты фон ещё " + Math.round(TAIL_MS / 1000) + " с"); bgUI();
+  }
+  function cancelTail() {
+    endAt = 0;
+    if (fadeUntil) { fadeUntil = 0; sessRestore(0.5); }
+    bgUI();
+  }
+  function startFade() {
+    if (!ac || !sessGain) { autoEnd(); return; }
+    fadeUntil = Date.now() + FADE_MS;
+    var g = sessGain.gain, t = ac.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + FADE_MS / 1000);
+    alog("фон затихает"); bgUI();
+  }
+  function stopBgNow() {
+    if (curAmb) { curAmb.stop(); curAmb = null; }
+    ambWanted = false; endAt = 0; fadeUntil = 0;
+    showBanner(false);
+    if (!speaking) releaseSoon();
+    bgUI();
+  }
+  function autoEnd() { bgEnded = true; alog("фон выключен по таймеру"); stopBgNow(); }
+  function userStopBg() { userPaused = true; bgEnded = false; alog("фон остановлен пользователем"); stopBgNow(); }
+  function userStartBg() { userPaused = false; bgEnded = false; endAt = 0; fadeUntil = 0; freshAudio(); if (!bgPlaying()) setAmbient(amb.k, true); alog("фон включён пользователем"); bgUI(); }
+  function extendBg() {
+    var now = Date.now();
+    if (!bgPlaying()) { userPaused = false; bgEnded = false; freshAudio(); if (!bgPlaying()) setAmbient(amb.k, true); endAt = now + EXT_MS; }
+    else if (fadeUntil) { fadeUntil = 0; endAt = now + EXT_MS; sessRestore(0.8); }
+    else endAt = Math.max(endAt, now) + EXT_MS;
+    alog("фон продлён, осталось " + fmtLeft(endAt - now)); bgUI();
+  }
+  function tickBg() {
+    if (endAt) {
+      var now = Date.now();
+      if (!fadeUntil && now >= endAt) startFade();
+      else if (fadeUntil && now >= fadeUntil) autoEnd();
+    }
+    bgUI();
+  }
+  setInterval(tickBg, 500);
+  function hideAudio() {
+    if (!ac && !curAmb && !speaking) { bgUI(); return; }
+    alog("страница скрыта: звук остановлен");
+    stopSpeak(); vnote("");
+    if (curAmb) { try { curAmb.stop(); } catch (er) {} curAmb = null; }
+    ambWanted = false; endAt = 0; fadeUntil = 0; bgEnded = false; showBanner(false);
+    closeAudio("страница скрыта");
+    bgUI();
   }
   function bowl(freq, vol, dur, when) {
     var t = ac.currentTime + (when || 0);
@@ -792,62 +928,84 @@ label.hint { margin: 0; }
     alog("цитата: конец записи");
     later(function () {
       if (ac) bowlEnd();
-      later(function () { setDuck(1); setSpeakUI(false); }, ac ? 2600 : 100, my);
+      later(function () { setDuck(1); setSpeakUI(false); startTail(); }, ac ? 2600 : 100, my);
     }, 800, my);
   }
-  function listen(forId) {
-    if (speaking) { stopSpeak(); vnote(""); return; }
+  function playViaElement(s, my) {
+    qa.src = "audio/q" + pad3(s.id) + ".mp3";
+    qa.onended = function () { if (my === rsess) finish(my); };
+    qa.onerror = function () { if (my === rsess) { vnote("Не удалось загрузить запись."); stopSpeak(); } };
+    var pr = qa.play();
+    if (pr && pr.catch) pr.catch(function () { if (my === rsess) { vnote("Браузер не дал воспроизвести запись. Нажмите «Слушать» ещё раз."); stopSpeak(); } });
+  }
+  function listen(forId, auto) {
+    if (speaking) { stopSpeak(); vnote(""); startTail(); return; }
     stopSpeak(); vnote("");
     var s = byId[forId || state.sel], my = rsess;
     alog("цитата " + s.id + ": старт");
-    ensureAC(); resumeAC();
+    if (auto) { clearTimeout(relTimer); ensureAC(); tryResume(); } else freshAudio();
+    if (ac && !bgPlaying() && !userPaused && amb.k !== "off") setAmbient(amb.k, true);
+    cancelTail();
     setSpeakUI(true);
-    if (!ac) {
-      qa.src = "audio/q" + pad3(s.id) + ".mp3";
-      qa.onended = function () { if (my === rsess) finish(my); };
-      qa.onerror = function () { if (my === rsess) { vnote("Не удалось загрузить запись."); stopSpeak(); } };
-      var pr = qa.play();
-      if (pr && pr.catch) pr.catch(function () { if (my === rsess) { vnote("Браузер не дал воспроизвести запись. Нажмите «Слушать» ещё раз."); stopSpeak(); } });
-      return;
-    }
+    if (!ac) { playViaElement(s, my); return; }
     var p = loadBuf(s.id);
-    bowlStart();
-    later(function () {
-      p.then(function (buf) {
-        if (my !== rsess) return;
-        setDuck(0.35);
-        var src = ac.createBufferSource(); src.buffer = buf; src.connect(qGain);
-        curSrc = src;
-        src.onended = function () { if (my === rsess) finish(my); };
-        src.start();
-      }).catch(function () {
-        if (my === rsess) { vnote("Не удалось загрузить или воспроизвести запись."); stopSpeak(); }
-      });
-    }, 2300, my);
+    p.catch(function () {});
+    whenRunning(1500).then(function (ok) {
+      if (my !== rsess) return;
+      if (!ok) {
+        alog("звук не запустился, цитата не начата");
+        closeAudio("не запустился");
+        vnote("Звук не запустился. Нажмите «Слушать» ещё раз.");
+        stopSpeak(); return;
+      }
+      bowlStart();
+      later(function () {
+        p.then(function (buf) {
+          if (my !== rsess) return;
+          setDuck(0.35);
+          var src = ac.createBufferSource(); src.buffer = buf; src.connect(qGain);
+          curSrc = src;
+          src.onended = function () { if (curSrc === src) curSrc = null; if (my === rsess) finish(my); };
+          src.start();
+        }).catch(function () {
+          if (my === rsess) { vnote("Не удалось загрузить или воспроизвести запись."); stopSpeak(); }
+        });
+      }, 2300, my);
+    });
   }
   $("speak").addEventListener("click", function () { listen(); });
   $("ambSel").value = amb.k; $("ambVol").value = amb.v;
   if (window.__scene) window.__scene(amb.k);
   $("ambSel").addEventListener("change", function () { setAmbient($("ambSel").value); });
   $("ambVol").addEventListener("input", function () { amb.v = +$("ambVol").value; save("lenta.amb", amb); applyAmb(); });
-  // Звук больше не ставим на паузу сами: на iPhone вернуть его без нажатия часто нельзя.
+  // Свернули, закрыли или заблокировали экран: фон и озвучка останавливаются, звук закрывается.
+  // При возвращении сам звук не включается: фон запускается кнопкой.
   document.addEventListener("visibilitychange", function () {
-    alog(document.hidden ? "страница скрыта" : "страница снова видна, состояние " + (ac ? ac.state : "нет звука"));
-    if (!document.hidden) tryResume();
+    if (document.hidden) hideAudio();
+    else { alog("страница снова видна, звук выключен до нажатия"); bgUI(); }
   });
+  window.addEventListener("pagehide", hideAudio);
   ["pointerdown", "touchend", "keydown"].forEach(function (n) {
-    document.addEventListener(n, function () { if (ac && ambWanted && ac.state !== "running") { alog("нажатие: возвращаю звук"); tryResume(); } }, { passive: true });
+    document.addEventListener(n, function () { if (ac && ((ambWanted && !userPaused) || speaking) && ac.state !== "running") { alog("нажатие: возвращаю звук"); tryResume(); } }, { passive: true });
   });
   function showBanner(on) { $("audioBanner").hidden = !on; }
+  function rebuildAudio() {
+    var k = amb.k;
+    closeAudio("пересоздание");
+    ensureAC(); tryResume(); setAmbient(k, true);
+  }
   $("audioBanner").addEventListener("click", function () {
     showBanner(false); resumeTries = 0; rebuilds = 0; silentCount = 0;
-    if (ac && ac.state === "closed") { ac = null; curAmb = null; }
-    ensureAC(); tryResume(); setAmbient(amb.k);
+    if (userPaused) return;
+    rebuildAudio();
     alog("звук возвращён по нажатию");
   });
-  // Сторож: если фон должен играть, но тишина, пробуем вернуть, потом пересобрать, потом просим нажать.
+  $("bgToggle").addEventListener("click", function () { if (bgPlaying()) userStopBg(); else userStartBg(); });
+  $("bgMore").addEventListener("click", extendBg);
+  // Сторож: фон должен играть, но тишина. Пробуем вернуть, потом пересоздать весь звук, потом просим нажать.
+  // Намеренную паузу, затухание и скрытую страницу сторож не трогает.
   setInterval(function () {
-    if (!ac || !ambWanted || document.hidden) return;
+    if (!ac || !ambWanted || userPaused || document.hidden || fadeUntil || !curAmb) return;
     if (ac.state !== "running") {
       silentCount = 0; okTicks = 0;
       if (resumeTries < 3) { resumeTries++; alog("пробую вернуть звук, попытка " + resumeTries); tryResume(); }
@@ -860,12 +1018,12 @@ label.hint { margin: 0; }
     if (Math.sqrt(s / anBuf.length) < 1e-6) {
       if (++silentCount >= 3) {
         silentCount = 0; rebuilds++;
-        alog("фон молчит при состоянии running, пересобираю (" + rebuilds + ")");
-        if (rebuilds <= 2) setAmbient(amb.k); else showBanner(true);
+        alog("фон молчит при состоянии running, пересоздаю звук целиком (" + rebuilds + ")");
+        if (rebuilds <= 2) rebuildAudio(); else showBanner(true);
       }
     } else { silentCount = 0; resumeTries = 0; if (++okTicks >= 10) { rebuilds = 0; showBanner(false); } }
   }, 3000);
-  window.__lentaAudio = function () { return { ac: ac, ambGain: ambGain }; };
+  window.__lentaAudio = function () { return { ac: ac, ambGain: ambGain, sessGain: sessGain, st: { userPaused: userPaused, endAt: endAt, fadeUntil: fadeUntil, ambWanted: ambWanted, bgEnded: bgEnded } }; };
   $("alogCopy").addEventListener("click", function () {
     var txt = alogLines.join("\n");
     function fb() { var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (er) {} document.body.removeChild(ta); }
@@ -875,10 +1033,11 @@ label.hint { margin: 0; }
   function enter(withSound) {
     entered = true;
     $("gate").hidden = true;
+    bgUI();
     if (!withSound) return;
     ensureAC(); resumeAC();
     if (amb.k !== "off") setAmbient(amb.k);
-    setTimeout(function () { if (!speaking) listen(); }, 1500);
+    setTimeout(function () { if (!speaking) listen(null, true); }, 1500);
   }
   $("enterSound").addEventListener("click", function () { enter(true); });
   $("enterQuiet").addEventListener("click", function () { enter(false); });
@@ -1070,7 +1229,7 @@ label.hint { margin: 0; }
   $("result").addEventListener("click", function (ev) {
     var t = ev.target.closest("button"); if (!t) return;
     if (t.id === "nextQ") nextQ();
-    else if (t.id === "qListen") { if (speaking) { stopSpeak(); vnote(""); } else listen(qCur.id); }
+    else if (t.id === "qListen") { if (speaking) { stopSpeak(); vnote(""); startTail(); } else listen(qCur.id); }
   });
 
   /* ---------- уведомления с цитатами ---------- */
@@ -1201,7 +1360,7 @@ label.hint { margin: 0; }
   /* ---------- open a given saying from a notification ---------- */
   function openQuote(id) {
     id = +id; if (!byId[id]) return;
-    $("gate").hidden = true;
+    $("gate").hidden = true; bgUI();
     showTab("read"); select(id, false); window.scrollTo(0, 0);
   }
   function fromHash() { var m = /quote=(\d+)/.exec(location.hash); if (m) openQuote(m[1]); }
