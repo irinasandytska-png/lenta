@@ -104,7 +104,7 @@ h2.sec { font-family: var(--mono); font-size: .95rem; text-transform: uppercase;
 .vset summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 500; font-size: 1.02rem; }
 .vset .vrows { display: grid; gap: .9rem; padding: .3rem 0 1rem; }
 .vset label { display: grid; gap: .35rem; font-size: .95rem; color: var(--muted); }
-.vset select { background: var(--surface-hi); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .7rem; min-height: 46px; max-width: 100%; }
+.vset select, .vset input[type="time"] { background: var(--surface-hi); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .7rem; min-height: 46px; max-width: 100%; }
 .hint { font-size: .95rem; color: var(--muted); margin: .6rem 0 0; }
 .side { display: flex; flex-direction: column; gap: .9rem; }
 .ask { font-family: var(--display); font-size: 1.3rem; line-height: 1.42; margin: 0; }
@@ -160,6 +160,8 @@ label.hint { margin: 0; }
 
 .toast { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); background: var(--accent); color: var(--accent-fg); padding: .6rem 1.1rem; border-radius: 8px; font-size: 1rem; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.on { opacity: 1; }
+.vset pre { margin: 0; max-height: 11rem; overflow: auto; white-space: pre-wrap; font-size: .8rem; color: var(--muted); }
+#audioBanner { position: fixed; z-index: 30; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); justify-content: center; box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
 .vset input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
 .gate { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 1.2rem; background: rgba(5, 12, 40, 0.9); }
 .gate[hidden] { display: none; }
@@ -210,23 +212,28 @@ label.hint { margin: 0; }
           <div class="vrows">
             <label for="ambSel">Фон<select id="ambSel"><option value="cosmos">Космос</option><option value="fire">Камин</option><option value="rain">Дождь</option><option value="forest">Лес и птицы</option><option value="ocean">Океан</option><option value="off">Тишина</option></select></label>
             <label for="ambVol">Громкость фона<input id="ambVol" type="range" min="0" max="100" value="50"></label>
+            <details class="vset" style="margin:0"><summary>Журнал звука (для диагностики)</summary><div class="vrows"><pre id="alog">Журнал пока пуст.</pre><div class="actions" style="margin:0"><button class="btn" id="alogCopy">Скопировать журнал</button></div></div></details>
             <p class="hint" style="margin:0">Порядок такой: фон, звук чаши, изречение, звук завершения. Лучше слушать в наушниках. На iPhone звук может не играть при включённом беззвучном режиме.</p>
           </div>
         </details>
         <p class="hint" id="voiceNote" aria-live="polite"></p>
         <details class="vset" id="pushbox" open>
-          <summary>Получать цитаты уведомлением (проба)</summary>
+          <summary>Получать цитаты</summary>
           <div class="vrows">
             <p class="hint" id="pushStatus" style="margin:0" aria-live="polite">Проверяю…</p>
-            <p class="hint" id="pushHint" style="margin:0" hidden>Чтобы получать уведомления на iPhone: в Safari нажмите «Поделиться», затем «На экран „Домой“». Если есть переключатель «Открыть как веб-приложение», включите его. Затем откройте сайт с иконки на экране «Домой» и вернитесь сюда.</p>
-            <div class="actions" style="margin:0">
-              <button class="btn primary" id="pushOn" disabled>Включить уведомления</button>
-              <button class="btn" id="pushOff" hidden>Выключить</button>
+            <p class="hint" id="pushHint" style="margin:0" hidden>Чтобы получать уведомления на iPhone (iOS 16.4 и новее): в Safari нажмите «Поделиться», затем «На экран „Домой“». Если есть переключатель «Открыть как веб-приложение», включите его. Затем откройте сайт с иконки на экране «Домой» и вернитесь сюда.</p>
+            <div id="pushForm" class="vrows" style="padding:0" hidden>
+              <label for="pushCount">Сколько раз в день<select id="pushCount"><option value="1">1 раз</option><option value="2">2 раза</option><option value="3">3 раза</option></select></label>
+              <div id="pushTimes" class="vrows" style="padding:0"></div>
+              <p class="hint" id="pushErr" style="margin:0;color:var(--accent)" role="alert"></p>
             </div>
-            <div id="pushCodeRow" hidden>
-              <label class="hint" for="pushCode">Код подписки. Нужен только для пробной отправки.</label>
-              <textarea id="pushCode" readonly rows="4" style="width:100%"></textarea>
-              <div class="actions" style="margin:.4rem 0 0"><button class="btn" id="pushCopy">Скопировать код</button></div>
+            <div class="actions" style="margin:0">
+              <button class="btn primary" id="pushOn" hidden>Включить уведомления</button>
+              <button class="btn primary" id="pushSave" hidden>Сохранить</button>
+              <button class="btn" id="pushCancel" hidden>Отмена</button>
+              <button class="btn" id="pushEdit" hidden>Изменить</button>
+              <button class="btn" id="pushOff" hidden>Выключить</button>
+              <button class="btn" id="pushTest" hidden>Прислать пробное сейчас</button>
             </div>
           </div>
         </details>
@@ -278,6 +285,7 @@ label.hint { margin: 0; }
     </div>
     <div class="opts" id="opts"></div>
     <div id="result" aria-live="polite"></div>
+    <p class="hint" id="qNote" aria-live="polite"></p>
   </section>
 </div>
 <div class="gate" id="gate">
@@ -291,6 +299,7 @@ label.hint { margin: 0; }
     </div>
   </div>
 </div>
+<button class="btn primary" id="audioBanner" hidden>Звук остановился. Нажмите, чтобы вернуть</button>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -638,11 +647,19 @@ label.hint { margin: 0; }
   var amb = load("lenta.amb", { k: "cosmos", v: 50 });
   if (["cosmos", "fire", "rain", "forest", "ocean", "off"].indexOf(amb.k) < 0) amb.k = "cosmos";
   function pad3(n) { return ("00" + n).slice(-3); }
-  function vnote(msg) { $("voiceNote").textContent = msg || ""; }
+  var alogLines = [], ambWanted = false, ambBuiltAt = 0, silentCount = 0, resumeTries = 0, rebuilds = 0, okTicks = 0, an = null, anBuf = null;
+  function alog(msg) {
+    var d = new Date(), z = function (n) { return ("0" + n).slice(-2); };
+    alogLines.push(z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds()) + " " + msg);
+    if (alogLines.length > 80) alogLines.shift();
+    var el = $("alog"); if (el) el.textContent = alogLines.join("\n");
+  }
+  function vnote(msg) { $("voiceNote").textContent = msg || ""; if ($("qNote")) $("qNote").textContent = msg || ""; }
   function setSpeakUI(on) {
     speaking = on;
     $("speak").setAttribute("aria-pressed", on ? "true" : "false");
     $("speakLbl").textContent = on ? "Стоп" : "Слушать";
+    var ql = $("qListen"); if (ql) ql.textContent = on ? "Стоп" : "Слушать";
   }
   function ensureAC() {
     if (ac) return ac;
@@ -654,10 +671,19 @@ label.hint { margin: 0; }
       ambGain = ac.createGain(); ambGain.gain.value = 0; ambGain.connect(master);
       fxGain = ac.createGain(); fxGain.gain.value = 0.9; fxGain.connect(master);
       qGain = ac.createGain(); qGain.gain.value = 1; qGain.connect(master);
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (er) {}
+      an = ac.createAnalyser(); an.fftSize = 1024; anBuf = new Float32Array(an.fftSize);
+      var zero = ac.createGain(); zero.gain.value = 0; ambGain.connect(an); an.connect(zero); zero.connect(ac.destination);
+      ac.onstatechange = function () { alog("состояние звука: " + ac.state); if (ac.state !== "running") tryResume(); };
+      alog("звук создан, частота " + ac.sampleRate + ", состояние " + ac.state);
     } catch (er) { ac = null; }
     return ac;
   }
-  function resumeAC() { if (ac && ac.state === "suspended") { try { ac.resume(); } catch (er) {} } }
+  function tryResume() {
+    if (!ac || ac.state === "running" || ac.state === "closed") return;
+    try { var p = ac.resume(); if (p && p.catch) p.catch(function () {}); } catch (er) {}
+  }
+  function resumeAC() { tryResume(); }
   function applyAmb() {
     if (!ac) return;
     var level = amb.k === "off" ? 0 : (amb.v / 100) * 0.6 * duck;
@@ -721,10 +747,13 @@ label.hint { margin: 0; }
   function setAmbient(kind) {
     amb.k = kind; save("lenta.amb", amb);
     if (window.__scene) window.__scene(kind);
+    ambWanted = kind !== "off";
     if (!ensureAC()) return;
     resumeAC();
     if (curAmb) { curAmb.stop(); curAmb = null; }
     if (kind !== "off") curAmb = buildAmb(kind);
+    ambBuiltAt = Date.now(); silentCount = 0;
+    alog("фон: " + kind + ", громкость " + amb.v);
     applyAmb();
   }
   function bowl(freq, vol, dur, when) {
@@ -760,15 +789,17 @@ label.hint { margin: 0; }
     setSpeakUI(false);
   }
   function finish(my) {
+    alog("цитата: конец записи");
     later(function () {
       if (ac) bowlEnd();
       later(function () { setDuck(1); setSpeakUI(false); }, ac ? 2600 : 100, my);
     }, 800, my);
   }
-  function listen() {
+  function listen(forId) {
     if (speaking) { stopSpeak(); vnote(""); return; }
     stopSpeak(); vnote("");
-    var s = byId[state.sel], my = rsess;
+    var s = byId[forId || state.sel], my = rsess;
+    alog("цитата " + s.id + ": старт");
     ensureAC(); resumeAC();
     setSpeakUI(true);
     if (!ac) {
@@ -794,14 +825,52 @@ label.hint { margin: 0; }
       });
     }, 2300, my);
   }
-  $("speak").addEventListener("click", listen);
+  $("speak").addEventListener("click", function () { listen(); });
   $("ambSel").value = amb.k; $("ambVol").value = amb.v;
   if (window.__scene) window.__scene(amb.k);
   $("ambSel").addEventListener("change", function () { setAmbient($("ambSel").value); });
   $("ambVol").addEventListener("input", function () { amb.v = +$("ambVol").value; save("lenta.amb", amb); applyAmb(); });
+  // Звук больше не ставим на паузу сами: на iPhone вернуть его без нажатия часто нельзя.
   document.addEventListener("visibilitychange", function () {
-    if (!ac) return;
-    try { if (document.hidden) ac.suspend(); else if (entered || speaking) ac.resume(); } catch (er) {}
+    alog(document.hidden ? "страница скрыта" : "страница снова видна, состояние " + (ac ? ac.state : "нет звука"));
+    if (!document.hidden) tryResume();
+  });
+  ["pointerdown", "touchend", "keydown"].forEach(function (n) {
+    document.addEventListener(n, function () { if (ac && ambWanted && ac.state !== "running") { alog("нажатие: возвращаю звук"); tryResume(); } }, { passive: true });
+  });
+  function showBanner(on) { $("audioBanner").hidden = !on; }
+  $("audioBanner").addEventListener("click", function () {
+    showBanner(false); resumeTries = 0; rebuilds = 0; silentCount = 0;
+    if (ac && ac.state === "closed") { ac = null; curAmb = null; }
+    ensureAC(); tryResume(); setAmbient(amb.k);
+    alog("звук возвращён по нажатию");
+  });
+  // Сторож: если фон должен играть, но тишина, пробуем вернуть, потом пересобрать, потом просим нажать.
+  setInterval(function () {
+    if (!ac || !ambWanted || document.hidden) return;
+    if (ac.state !== "running") {
+      silentCount = 0; okTicks = 0;
+      if (resumeTries < 3) { resumeTries++; alog("пробую вернуть звук, попытка " + resumeTries); tryResume(); }
+      else showBanner(true);
+      return;
+    }
+    if (amb.v <= 0 || Date.now() - ambBuiltAt < 6000) return;
+    an.getFloatTimeDomainData(anBuf);
+    var s = 0, i; for (i = 0; i < anBuf.length; i++) s += anBuf[i] * anBuf[i];
+    if (Math.sqrt(s / anBuf.length) < 1e-6) {
+      if (++silentCount >= 3) {
+        silentCount = 0; rebuilds++;
+        alog("фон молчит при состоянии running, пересобираю (" + rebuilds + ")");
+        if (rebuilds <= 2) setAmbient(amb.k); else showBanner(true);
+      }
+    } else { silentCount = 0; resumeTries = 0; if (++okTicks >= 10) { rebuilds = 0; showBanner(false); } }
+  }, 3000);
+  window.__lentaAudio = function () { return { ac: ac, ambGain: ambGain }; };
+  $("alogCopy").addEventListener("click", function () {
+    var txt = alogLines.join("\n");
+    function fb() { var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (er) {} document.body.removeChild(ta); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(fb); else fb();
+    vnote("Журнал скопирован.");
   });
   function enter(withSound) {
     entered = true;
@@ -939,13 +1008,14 @@ label.hint { margin: 0; }
     $("panel-read").hidden = quiz; $("panel-quiz").hidden = !quiz;
     $("panel-read").style.display = quiz ? "none" : "flex";
     stopSpeak();
-    if (quiz && !qCur) nextQ();
+    if (quiz && !qCur) { if (pushSub) refreshSentToday(function () { if (!qCur) nextQ(); }); else nextQ(); }
   }
   $("tab-read").addEventListener("click", function () { showTab("read"); });
   $("tab-quiz").addEventListener("click", function () { showTab("quiz"); });
 
   /* ---------- quiz ---------- */
-  var qPool = [], qCur = null, qScore = 0, qTotal = 0;
+  var qPool = [], qCur = null, qScore = 0, qTotal = 0, quizSeen = load("lenta.quizseen", []);
+  if (!Array.isArray(quizSeen)) quizSeen = [];
   function shuffle(a) {
     a = a.slice();
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
@@ -953,8 +1023,22 @@ label.hint { margin: 0; }
   }
   function renderScore() { $("score").textContent = "Верно: " + qScore + " из " + qTotal; }
   function nextQ() {
-    if (!qPool.length) qPool = shuffle(S.map(function (s) { return s.id; }));
-    qCur = byId[qPool.pop()];
+    stopSpeak(); vnote("");
+    var allIds = S.map(function (s) { return s.id; }), i, idx = -1;
+    if (!qPool.length) {
+      var fresh = allIds.filter(function (id) { return quizSeen.indexOf(id) < 0; });
+      if (!fresh.length) { quizSeen = []; fresh = allIds.slice(); }
+      qPool = shuffle(fresh);
+    }
+    // Если есть другие варианты, не берём то, что сегодня уже пришло уведомлением.
+    for (i = qPool.length - 1; i >= 0; i--) if (sentToday.indexOf(qPool[i]) < 0) { idx = i; break; }
+    if (idx < 0) {
+      var alt = allIds.filter(function (id) { return sentToday.indexOf(id) < 0; });
+      if (alt.length) { qPool = shuffle(alt); idx = qPool.length - 1; } else idx = qPool.length - 1;
+    }
+    qCur = byId[qPool.splice(idx, 1)[0]];
+    if (quizSeen.indexOf(qCur.id) < 0) quizSeen.push(qCur.id);
+    save("lenta.quizseen", quizSeen);
     var others = shuffle(usedTR.filter(function (k) { return k !== qCur.tr; })).slice(0, 3);
     var opts = shuffle([qCur.tr].concat(others));
     $("qq").textContent = "«" + qCur.t + "»";
@@ -979,13 +1063,18 @@ label.hint { margin: 0; }
       "<div><b>" + esc(qCur.a) + '</b> <span class="era">' + esc(era(qCur)) + "</span></div>" +
       '<p class="src" style="margin:0">' + esc(qCur.s) + "</p>" +
       '<p class="ask">' + esc(qCur.q) + "</p>" +
-      '<div class="actions" style="margin-top:.4rem"><button class="btn primary" id="nextQ">Дальше</button></div></div>';
+      '<div class="actions" style="margin-top:.4rem"><button class="btn" id="qListen">Слушать</button><button class="btn primary" id="nextQ">Дальше</button></div></div>';
     renderScore();
     $("nextQ").focus();
   });
-  $("result").addEventListener("click", function (ev) { if (ev.target.id === "nextQ") nextQ(); });
+  $("result").addEventListener("click", function (ev) {
+    var t = ev.target.closest("button"); if (!t) return;
+    if (t.id === "nextQ") nextQ();
+    else if (t.id === "qListen") { if (speaking) { stopSpeak(); vnote(""); } else listen(qCur.id); }
+  });
 
-  /* ---------- push (test) ---------- */
+  /* ---------- уведомления с цитатами ---------- */
+  var API = "https://lenta-push.irina-sandytska.workers.dev";
   var VAPID_PUBLIC = "BPn4HdzDGkcX7yECgJDxUkLOI-2P4eYt2slRK_aj1RamBcWnCAImmNIgBEcE8k0dJCwJDWCFvreVotKVwQfU20g";
   function b64u(s) {
     var p = "=".repeat((4 - s.length % 4) % 4), b = (s + p).replace(/-/g, "+").replace(/_/g, "/"), r = atob(b), o = new Uint8Array(r.length);
@@ -995,45 +1084,118 @@ label.hint { margin: 0; }
   var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  var swReg = null;
+  var swReg = null, pushSub = null, sentToday = [], curTimes = ["13:00"], pushMode = "off";
+  var tz = (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Kyiv"; } catch (er) { return "Europe/Kyiv"; } })();
+  var PRESETS = { 1: ["13:00"], 2: ["09:00", "20:00"], 3: ["09:00", "13:00", "20:00"] };
+  var DENIED = "Разрешение отклонено. Откройте «Настройки», затем «Уведомления», найдите «Лента мудрости» и включите.";
   function pstatus(m) { $("pushStatus").textContent = m; }
-  function pushOnUI(sub) {
-    $("pushCode").value = JSON.stringify(sub.toJSON());
-    $("pushCodeRow").hidden = false; $("pushOn").hidden = true; $("pushOff").hidden = false;
-    pstatus("Уведомления включены на этом устройстве.");
+  function api(path, body) {
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null, to = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
+    return fetch(API + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (to) clearTimeout(to); return { status: r.status, body: j }; }); },
+            function (er) { if (to) clearTimeout(to); throw er; });
   }
-  function pushOffUI(msg) {
-    $("pushCodeRow").hidden = true; $("pushOn").hidden = false; $("pushOff").hidden = true; $("pushOn").disabled = !swReg;
-    pstatus(msg || "Уведомления выключены.");
+  function fmtSchedule(times) {
+    var t = times.slice().sort();
+    return "Каждый день в " + (t.length === 1 ? t[0] : t.slice(0, -1).join(", ") + " и " + t[t.length - 1]) + ".";
   }
+  function renderTimes(times) {
+    $("pushCount").value = String(times.length);
+    $("pushTimes").innerHTML = times.map(function (t, i) {
+      return '<label for="pt' + i + '">' + (times.length === 1 ? "Время" : "Время " + (i + 1)) + '<input type="time" id="pt' + i + '" value="' + t + '"></label>';
+    }).join("");
+  }
+  function readTimes() {
+    var n = +$("pushCount").value, out = [], i;
+    for (i = 0; i < n; i++) out.push($("pt" + i).value);
+    return out;
+  }
+  function checkTimes(times) {
+    if (times.some(function (t) { return !/^\d\d:\d\d$/.test(t); })) return "Укажите время для каждого уведомления.";
+    var hours = times.map(function (t) { return t.slice(0, 2); });
+    if (hours.filter(function (x, i) { return hours.indexOf(x) !== i; }).length) return "Часы должны различаться: два уведомления не могут быть в один и тот же час.";
+    return "";
+  }
+  function setMode(mode, msg) {
+    pushMode = mode;
+    $("pushForm").hidden = !(mode === "off" || mode === "edit");
+    $("pushOn").hidden = mode !== "off";
+    $("pushSave").hidden = mode !== "edit"; $("pushCancel").hidden = mode !== "edit";
+    $("pushEdit").hidden = mode !== "on"; $("pushOff").hidden = mode !== "on"; $("pushTest").hidden = mode !== "on";
+    $("pushErr").textContent = "";
+    if (msg) pstatus(msg);
+  }
+  function saveSchedule(times) {
+    var sorted = times.slice().sort();
+    return api("/api/subscribe", { subscription: pushSub.toJSON(), tz: tz, times: sorted }).then(function (r) {
+      if (r.status === 200 && r.body && r.body.ok) { curTimes = sorted; setMode("on", fmtSchedule(sorted)); return true; }
+      throw new Error("server " + r.status);
+    });
+  }
+  function loadState() {
+    if (!pushSub || Notification.permission !== "granted") { setMode("off", Notification.permission === "denied" ? DENIED : "Уведомления выключены."); return; }
+    api("/api/state", { endpoint: pushSub.endpoint }).then(function (r) {
+      var b = r.body;
+      if (b && b.exists) {
+        sentToday = b.sentToday || [];
+        if (b.times && b.times.length) { curTimes = b.times; renderTimes(b.times); }
+        if (b.enabled) { setMode("on", fmtSchedule(b.times)); return; }
+      }
+      setMode("off", "Уведомления выключены.");
+    }).catch(function () { setMode("off", "Не удалось связаться с сервером. Уведомления сейчас не включены."); });
+  }
+  function refreshSentToday(cb) {
+    var done = false; function fin() { if (!done) { done = true; cb(); } }
+    setTimeout(fin, 4000);
+    api("/api/state", { endpoint: pushSub.endpoint }).then(function (r) { if (r.body && r.body.exists) sentToday = r.body.sentToday || []; }).catch(function () {}).then(fin);
+  }
+  renderTimes(PRESETS[1]);
   if (!pushOK) {
     if (isIOS && !standalone) { $("pushHint").hidden = false; pstatus("Сначала добавьте сайт на экран «Домой»."); }
-    else pstatus("Этот браузер не поддерживает уведомления. На iPhone откройте сайт с иконки на экране «Домой», на Android используйте Chrome.");
+    else pstatus("Этот браузер не поддерживает уведомления. На Android откройте сайт в Chrome, на iPhone откройте его с иконки на экране «Домой».");
   } else {
     navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
       swReg = reg;
       return reg.pushManager.getSubscription();
-    }).then(function (sub) {
-      if (sub && Notification.permission === "granted") pushOnUI(sub);
-      else if (Notification.permission === "denied") pushOffUI("Разрешение отклонено. Откройте «Настройки», затем «Уведомления», найдите «Лента мудрости» и включите.");
-      else pushOffUI("Уведомления выключены.");
-    }).catch(function () { pstatus("Не удалось подготовить уведомления на этом устройстве."); });
+    }).then(function (sub) { pushSub = sub; loadState(); })
+      .catch(function () { pstatus("Не удалось подготовить уведомления на этом устройстве."); });
   }
+  $("pushCount").addEventListener("change", function () { renderTimes(PRESETS[+$("pushCount").value]); $("pushErr").textContent = ""; });
   $("pushOn").addEventListener("click", function () {
-    if (!swReg) return;
-    swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }).then(pushOnUI).catch(function (er) {
-      if (Notification.permission === "denied") pushOffUI("Разрешение отклонено. Откройте «Настройки», затем «Уведомления», найдите «Лента мудрости» и включите.");
-      else pstatus("Не удалось включить уведомления: " + (er && er.message ? er.message : "ошибка"));
+    var times = readTimes(), err = checkTimes(times);
+    if (err) { $("pushErr").textContent = err; return; }
+    if (!swReg) { pstatus("Подождите секунду и нажмите ещё раз."); return; }
+    pstatus("Включаю…");
+    swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }).then(function (sub) {
+      pushSub = sub; return saveSchedule(times);
+    }).catch(function (er) {
+      if (Notification.permission === "denied") setMode("off", DENIED);
+      else if (pushSub) setMode("off", "Разрешение получено, но сервер не принял настройки. Нажмите «Включить уведомления» ещё раз.");
+      else setMode("off", "Не удалось включить уведомления: " + (er && er.message ? er.message : "ошибка") + ".");
     });
   });
-  $("pushOff").addEventListener("click", function () {
-    if (!swReg) return;
-    swReg.pushManager.getSubscription().then(function (s) { return s ? s.unsubscribe() : null; }).then(function () { pushOffUI(); });
+  $("pushEdit").addEventListener("click", function () { renderTimes(curTimes); setMode("edit", "Измените время и нажмите «Сохранить»."); });
+  $("pushCancel").addEventListener("click", function () { setMode("on", fmtSchedule(curTimes)); });
+  $("pushSave").addEventListener("click", function () {
+    var times = readTimes(), err = checkTimes(times);
+    if (err) { $("pushErr").textContent = err; return; }
+    pstatus("Сохраняю…");
+    saveSchedule(times).catch(function () { setMode("edit", "Не удалось сохранить. Проверьте интернет и попробуйте ещё раз."); });
   });
-  $("pushCopy").addEventListener("click", function () {
-    var ta = $("pushCode");
-    function fallback() { ta.focus(); ta.select(); try { document.execCommand("copy"); pstatus("Код скопирован."); } catch (er) { pstatus("Выделите код и скопируйте вручную."); } }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(function () { pstatus("Код скопирован."); }, fallback); else fallback();
+  $("pushOff").addEventListener("click", function () {
+    if (!pushSub) return;
+    api("/api/disable", { endpoint: pushSub.endpoint }).then(function () { setMode("off", "Уведомления выключены."); })
+      .catch(function () { pstatus("Не удалось выключить: нет связи с сервером. Попробуйте ещё раз."); });
+  });
+  $("pushTest").addEventListener("click", function () {
+    if (!pushSub) return;
+    pstatus("Отправляю пробное уведомление…");
+    api("/api/test", { endpoint: pushSub.endpoint }).then(function (r) {
+      if (r.status === 200 && r.body.ok) pstatus("Пробное уведомление отправлено. " + fmtSchedule(curTimes));
+      else if (r.status === 429) pstatus("Слишком часто. Подождите 20 секунд. " + fmtSchedule(curTimes));
+      else if (r.status === 410) setMode("off", "Подписка устарела. Включите уведомления заново.");
+      else pstatus("Пробное не отправилось (код " + r.status + (r.body && r.body.status ? ", ответ " + r.body.status : "") + "). " + fmtSchedule(curTimes));
+    }).catch(function () { pstatus("Нет связи с сервером. " + fmtSchedule(curTimes)); });
   });
 
   /* ---------- open a given saying from a notification ---------- */
