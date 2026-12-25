@@ -1234,7 +1234,7 @@ label.hint { margin: 0; }
 
   /* ---------- уведомления с цитатами ---------- */
   var API = "https://lenta-push.irina-sandytska.workers.dev";
-  var VAPID_PUBLIC = "BPn4HdzDGkcX7yECgJDxUkLOI-2P4eYt2slRK_aj1RamBcWnCAImmNIgBEcE8k0dJCwJDWCFvreVotKVwQfU20g";
+  var VAPID_PUBLIC = "BKxSWgGUOj-fdscUosoSGXCjA_ebUzS8ETuY6qH2dZaG-Y4hz3-P0xokEGHhDV25LWT2G1HHhozBrl9EgIn1IPc";
   function b64u(s) {
     var p = "=".repeat((4 - s.length % 4) % 4), b = (s + p).replace(/-/g, "+").replace(/_/g, "/"), r = atob(b), o = new Uint8Array(r.length);
     for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i);
@@ -1244,6 +1244,30 @@ label.hint { margin: 0; }
   var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   var swReg = null, pushSub = null, sentToday = [], curTimes = ["13:00"], pushMode = "off";
+  var pushReady = false;
+  function rememberPushKey() {
+    try { localStorage.setItem("lenta.vapidPublic", VAPID_PUBLIC); } catch (e) {}
+  }
+  function samePushKey(sub) {
+    var actual = sub.options && sub.options.applicationServerKey, expected = b64u(VAPID_PUBLIC);
+    if (actual) {
+      actual = new Uint8Array(actual);
+      return actual.length === expected.length && expected.every(function (v, i) { return actual[i] === v; });
+    }
+    try { return localStorage.getItem("lenta.vapidPublic") === VAPID_PUBLIC; } catch (e) { return false; }
+  }
+  function refreshPushSubscription(sub) {
+    if (!sub || samePushKey(sub)) return Promise.resolve(sub);
+    // Устаревшую тестовую подписку нельзя использовать с новой парой VAPID.
+    return api("/api/disable", { endpoint: sub.endpoint }).catch(function () {})
+      .then(function () { return sub.unsubscribe(); })
+      .then(function () { return swReg.pushManager.getSubscription(); })
+      .then(function (remaining) {
+        if (remaining && !samePushKey(remaining)) throw new Error("old subscription");
+        return remaining;
+      });
+  }
+
   var tz = (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Kyiv"; } catch (er) { return "Europe/Kyiv"; } })();
   var PRESETS = { 1: ["13:00"], 2: ["09:00", "20:00"], 3: ["09:00", "13:00", "20:00"] };
   var DENIED = "Разрешение отклонено. Откройте «Настройки», затем «Уведомления», найдите «Лента мудрости» и включите.";
@@ -1316,17 +1340,19 @@ label.hint { margin: 0; }
     navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
       swReg = reg;
       return reg.pushManager.getSubscription();
-    }).then(function (sub) { pushSub = sub; loadState(); })
+    }).then(refreshPushSubscription).then(function (sub) {
+      pushSub = sub; pushReady = true; loadState();
+    })
       .catch(function () { pstatus("Не удалось подготовить уведомления на этом устройстве."); });
   }
   $("pushCount").addEventListener("change", function () { renderTimes(PRESETS[+$("pushCount").value]); $("pushErr").textContent = ""; });
   $("pushOn").addEventListener("click", function () {
     var times = readTimes(), err = checkTimes(times);
     if (err) { $("pushErr").textContent = err; return; }
-    if (!swReg) { pstatus("Подождите секунду и нажмите ещё раз."); return; }
+    if (!swReg || !pushReady) { pstatus("Подождите секунду и нажмите ещё раз."); return; }
     pstatus("Включаю…");
     swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }).then(function (sub) {
-      pushSub = sub; return saveSchedule(times);
+      pushSub = sub; rememberPushKey(); return saveSchedule(times);
     }).catch(function (er) {
       if (Notification.permission === "denied") setMode("off", DENIED);
       else if (pushSub) setMode("off", "Разрешение получено, но сервер не принял настройки. Нажмите «Включить уведомления» ещё раз.");
